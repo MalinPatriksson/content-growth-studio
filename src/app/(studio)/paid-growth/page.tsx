@@ -1,0 +1,2 @@
+import { FeaturePlaceholder } from "@/components/app/feature-placeholder";
+export default function Page() { return <FeaturePlaceholder eyebrow="Paid Growth · Profit Guard" title="Skala bara det som tål en försiktig kalkyl." description="Organiska vinnare kan senare bli annonskandidater med testbudget, stoppregler och separat redovisning av faktisk respektive prognostiserad lönsamhet." nextStep="Budgettak och uttryckligt godkännande måste vara på plats innan annonskopplingar." />; }

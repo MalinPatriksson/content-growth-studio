@@ -1,0 +1,2 @@
+import { FeaturePlaceholder } from "@/components/app/feature-placeholder";
+export default function Page() { return <FeaturePlaceholder eyebrow="Statistik" title="Fakta på ena sidan. Antaganden på den andra." description="Verifierade visningar, likes, kommentarer och tittartid hålls åtskilda från uppskattad attribution, nedladdningar och intäkter." nextStep="Manuell registrering och källmärkning kommer före automatisk API-import." />; }

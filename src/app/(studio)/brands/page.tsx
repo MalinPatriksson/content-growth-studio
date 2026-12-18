@@ -1,0 +1,2 @@
+import { FeaturePlaceholder } from "@/components/app/feature-placeholder";
+export default function Page() { return <FeaturePlaceholder eyebrow="Varumärken & kreativa profiler" title="En gemensam riktning. Två mänskliga röster." description="Spendly delar faktabank och permanenta regler, medan Malin och Robert får egna granskbara preferenser baserade på val, ändringar och faktisk prestation." nextStep="Spendly seedas i databasen när den första ägaren har ett Supabase Auth-id." />; }

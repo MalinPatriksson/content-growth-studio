@@ -1,0 +1,2 @@
+import { FeaturePlaceholder } from "@/components/app/feature-placeholder";
+export default function Page() { return <FeaturePlaceholder eyebrow="Inspelningsstudio" title="Manuset nära linsen, inte i den färdiga filmen." description="En mobil teleprompter med kamera, nedräkning, läshastighet och flera tagningar kopplar varje inspelning direkt till rätt projekt." nextStep="Kameraåtkomst och uppladdning byggs efter att privata Storage-buckets är aktiverade." />; }

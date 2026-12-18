@@ -1,0 +1,2 @@
+import { FeaturePlaceholder } from "@/components/app/feature-placeholder";
+export default function Page() { return <FeaturePlaceholder eyebrow="Inställningar" title="Åtkomst, kostnadstak och integrationer på ett ställe." description="Här hanteras inbjudna medlemmar, AI-budget, renderingsgränser, privata lagringskopplingar och framtida sociala kanaler." nextStep="Medlemskap och inbjudningar hanteras tills vidare i Supabase." />; }

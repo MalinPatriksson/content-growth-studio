@@ -1,0 +1,2 @@
+import { FeaturePlaceholder } from "@/components/app/feature-placeholder";
+export default function Page() { return <FeaturePlaceholder eyebrow="Publiceringskalender" title="Planerat är inte publicerat förrän det är bekräftat." description="Kalendern samlar färdiga exporter, captions, ansvarig person och manuellt bekräftad publicering. TikTok kopplas senare via officiella API:er." nextStep="Först byggs manuell publiceringsbekräftelse och kopiering av caption." />; }

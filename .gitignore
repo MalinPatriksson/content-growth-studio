@@ -1,0 +1,40 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+/dist
+
+# local files
+.DS_Store
+*.pem
+*.log
+
+# environment variables (keep the example)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# testing
+/coverage
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# local render worker
+/worker/output
+/worker/tmp
+
+# Local Supabase CLI metadata
+/supabase/.temp/
