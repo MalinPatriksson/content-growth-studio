@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
@@ -37,9 +38,7 @@ export function Sidebar({ displayName = "Malin Patriksson", role = "Ägare" }: {
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col bg-[#171916] px-3 py-4 text-white lg:flex">
       <div className="flex items-center gap-3 px-3 pb-7 pt-1">
-        <div className="grid size-9 place-items-center rounded-xl bg-[#d9ff5b] font-serif text-lg font-bold text-[#171916]">
-          R
-        </div>
+        <Image src="/brand/rm-mark-dark.png" alt="" width={128} height={128} unoptimized className="size-9 shrink-0 object-contain" />
         <div>
           <p className="text-[15px] font-semibold tracking-tight">Content Studio</p>
           <p className="text-[11px] text-white/45">R&M Group</p>
