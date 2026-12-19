@@ -362,7 +362,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
               <p className="mt-1 text-[9px] text-[#898d85]">{asset.dimensions ?? asset.label}</p>
               {asset.topic ? <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-[#5f635c]"><strong>Ämne:</strong> {asset.topic}</p> : null}
               {asset.opinion ? <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#5f635c]"><strong>Åsikt:</strong> {asset.opinion}</p> : null}
-              {asset.analysisStatus === "pending" || asset.analysisStatus === "processing" ? <p className="mt-2 text-[9px] text-[#7b7f77]">Analyseras i bakgrunden…</p> : null}
+              {asset.analysisStatus === "processing" ? <p className="mt-2 text-[9px] text-[#7b7f77]">Analyseras i bakgrunden…</p> : null}
               {asset.analysisNote ? <p className="mt-2 text-[9px] leading-4 text-[#8d4228]">{asset.analysisNote}</p> : null}
               {asset.mimeType?.startsWith("video/") ? (
                 <div className="mt-3 flex items-center justify-between gap-2">
