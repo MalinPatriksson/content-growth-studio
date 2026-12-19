@@ -1,6 +1,6 @@
 # Progress
 
-Last updated 2026-12-18
+Last updated 2026-12-19
 
 ## Connected locally
 
@@ -8,13 +8,14 @@ Last updated 2026-12-18
 - Public signup is disabled. A shared invited owner belongs to R&M Group. Malin and Robert have distinct creator profiles, with one shared audit identity. The owner invitation is still unconfirmed. No duplicate invitation was sent.
 - Local fixture mode is off. The overview, project list, creation form, media library and single-clip editor read authenticated workspace data. Private direct uploads are limited to 50 MiB per file.
 - The generator saves Swedish concepts with OpenAI storage disabled. Original media stays in private Storage. The editor saves project fields and versioned compositions, selects uploaded human audio, original audio or silence, and queues MP4 exports. Repeated exports of the same version reuse the job. Download links expire after five minutes.
+- Content ideation prioritizes discussion-worthy topics with relatable friction and a defensible counter-angle where relevant. It uses the brief, brand facts and general model knowledge only; it does not research or claim live trends.
 - The local FFmpeg worker restricts sources to the claimed workspace, pads short clips and voice tracks, cleans temporary files and can recover an uploaded output on retry. It must run separately for queued exports.
 
 ## Verification
 
 - Nine live security checks passed with temporary accounts. Coverage includes disabled signup, anonymous access, profile creation, password login, cross-workspace reads and writes, actor spoofing, private reads and protection against replacing or deleting originals.
 - An authenticated API test uploaded a video and test tone, generated one real concept, edited it, submitted twice, rendered once and downloaded a signed MP4. FFprobe verified two seconds of 1080 × 1920 H.264 and AAC. A second run without AI checked the server-rendered overview, media, projects, editor and creation pages. Temporary accounts, workspaces and remote objects were removed.
-- Local lint, typecheck, five unit tests and production build passed. No service-role or OpenAI key values found in inspected source or client chunks. Local environment file is ignored and mode 600.
+- Before the TikTok analytics work, local lint, typecheck, five unit tests and production build passed. No service-role or OpenAI key values were found in inspected source or client chunks. Local environment file is ignored and mode 600.
 
 ## Real media verification
 
@@ -22,8 +23,23 @@ Last updated 2026-12-18
 - Authenticated uploads, server-rendered pages, duplicate enqueue, render and signed download passed. The 12.67-second clip was padded to 13 seconds. The downloaded H.264/AAC file is in ignored worker/output/brollopsbudget-slutprov.mp4. Source and output audio correlation exceeded 0.999 at the start and end. Remote test objects and account were removed.
 - Reference observations and proposed experiments are in TIKTOK_REFERENCES.md. No changes were made to AI generation rules.
 
+## TikTok analytics (implemented locally, not connected)
+
+- Added server-side TikTok OAuth, encrypted token storage, token refresh/revocation, public video import, and owner/admin access controls. The integration requests only `user.info.basic` and `video.list`.
+- Added manual linking from an imported TikTok post to its original Studio project. Only a linked post can create three unpublished, AI-generated variant drafts; the source project and TikTok metrics are loaded server-side.
+- Analytics rank linked posts by comments + shares per 1,000 views, then total engagement and views. Paid-growth suggestions are advisory only; TikTok Display API retention is unavailable, and the app does not publish or spend ad budget.
+- Added the forward-only migration `20261219063000_tiktok_analytics.sql`, but it has not been applied. TikTok app approval, production HTTPS callback, server credentials, and token encryption key are not configured. No TikTok account is connected and this is not live.
+- `npm run check` passes locally with lint, typecheck, ten unit tests and the production build.
+
+## Legal pages (published)
+
+- Added Swedish `/terms` and `/privacy` pages for Content & Growth Studio with the confirmed R&M Group AB details, TikTok read-only data handling, AI generation, storage and the approved 30-day deletion-request target.
+- Added public-route access in the Supabase proxy and linked both documents from the login screen. Both production URLs are public; unauthenticated requests returned HTTP 200 with the expected content.
+- Provider data-processing agreements were not confirmed. Verify Supabase, Vercel and OpenAI terms/transfers, and have the legal text reviewed before broader user onboarding or activating TikTok.
+
 ## Remaining work
 
 - Confirm the owner invitation on the Mac. The actual email link and browser password setup have not been tested with the owner account.
 - Exercise browser upload and playback controls interactively. Live tests used authenticated SDK and API calls. In-browser recording, multi-clip editing and teleprompter are pending.
-- Social publishing, analytics and ad management remain unavailable. Vercel has an empty linked project only. No deployment, custom domain or paid service activation.
+- Social publishing and automatic ad management remain unavailable. TikTok analytics is implemented locally but not deployed or connected; its production credentials and database migration remain pending.
+- To activate TikTok analytics, approve the TikTok Developer app and scopes, configure the server-only environment variables on the production HTTPS domain, then apply the pending migration and test the owner OAuth flow. Never paste secrets into chat.
