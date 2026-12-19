@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { z } from "zod";
-import { Film, ImageIcon, Mic2, Play, RefreshCw, Search, Upload, X } from "lucide-react";
+import { Film, ImageIcon, Mic2, Play, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/utils";
 import type { MediaAsset } from "@/lib/types";
@@ -94,6 +94,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
   const [uploadStage, setUploadStage] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [analyzingIds, setAnalyzingIds] = useState<string[]>([]);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const assets = useMemo(
@@ -284,6 +285,27 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
     window.location.assign(data.signedUrl);
   }
 
+  async function deleteVideo(asset: MediaAsset) {
+    if (!window.confirm(`Radera "${asset.name}" permanent? Det går inte att ångra.`)) return;
+    setDeletingId(asset.id);
+    setUploadError(null);
+    try {
+      const response = await fetch(`/api/media/${asset.id}`, { method: "DELETE" });
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+          ? payload.error
+          : "Videon kunde inte raderas.";
+        throw new Error(message);
+      }
+      setAssetsState((current) => current.filter((item) => item.id !== asset.id));
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Videon kunde inte raderas.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <>
       <div className="surface rounded-[20px] p-3">
@@ -327,11 +349,24 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
               {asset.topic ? <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-[#5f635c]"><strong>Ämne:</strong> {asset.topic}</p> : null}
               {asset.opinion ? <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#5f635c]"><strong>Åsikt:</strong> {asset.opinion}</p> : null}
               {asset.analysisNote ? <p className="mt-2 text-[9px] leading-4 text-[#8d4228]">{asset.analysisNote}</p> : null}
-              {asset.mimeType?.startsWith("video/") && (asset.analysisStatus !== "completed" || Boolean(asset.analysisNote)) ? (
-                <button className="mt-3 flex items-center gap-1.5 text-[10px] font-semibold text-[#505748] disabled:opacity-50" disabled={analyzingIds.includes(asset.id)} onClick={() => void retryAnalysis(asset)}>
-                  <RefreshCw size={12} className={analyzingIds.includes(asset.id) ? "animate-spin" : ""} />
-                  {analyzingIds.includes(asset.id) ? "Analyserar bild och tal…" : "Analysera igen"}
-                </button>
+              {asset.mimeType?.startsWith("video/") ? (
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  {asset.analysisStatus !== "completed" || asset.analysisNote ? (
+                    <button className="flex items-center gap-1.5 text-[10px] font-semibold text-[#505748] disabled:opacity-50" disabled={analyzingIds.includes(asset.id) || deletingId !== null} onClick={() => void retryAnalysis(asset)}>
+                      <RefreshCw size={12} className={analyzingIds.includes(asset.id) ? "animate-spin" : ""} />
+                      {analyzingIds.includes(asset.id) ? "Analyserar bild och tal…" : "Analysera igen"}
+                    </button>
+                  ) : <span />}
+                  <button
+                    className="flex items-center gap-1.5 text-[10px] font-semibold text-[#8d4228] disabled:opacity-50"
+                    aria-label={`Ta bort ${asset.name}`}
+                    disabled={deletingId !== null || analyzingIds.includes(asset.id)}
+                    onClick={() => void deleteVideo(asset)}
+                  >
+                    <Trash2 size={12} />
+                    {deletingId === asset.id ? "Raderar…" : "Ta bort"}
+                  </button>
+                </div>
               ) : null}
             </div>
           </article>

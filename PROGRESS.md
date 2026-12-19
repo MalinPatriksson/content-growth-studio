@@ -36,6 +36,7 @@ Last updated 2026-12-19
 - Video uploads create a local thumbnail and extract at most two minutes of audio. The thumbnail and extracted audio are sent separately to OpenAI; the resulting transcript is used transiently to contextualize analysis, not persisted. The original video is not sent.
 - Analysis stores a descriptive name, category, topic, opinion, summary and tags. Existing videos are marked for analysis and can be reanalyzed from the media library.
 - Idea generation can recommend a relevant uploaded original video using its analysis metadata. The editor preselects the recommendation with original audio off; voiceover remains human-recorded or uploaded.
+- Unused video originals can be permanently deleted from Storage and the media library. Deletion is blocked while a project version, voiceover or recording task references the video.
 - Unpublished, unrendered projects can be deleted with an optional reason. Published or rendered projects and exports in progress are protected. The deleted concept and optional reason are retained as workspace feedback for future ideas.
 - Applied `20261219225730_media_analysis_and_project_feedback.sql` to production Supabase on 2026-12-19. The TikTok migration remains pending.
 - Local lint, typecheck, all 11 unit tests and the production build passed. After the migration, the live media page loaded with its three existing assets; OpenAI media analysis has not been run against live uploads.
