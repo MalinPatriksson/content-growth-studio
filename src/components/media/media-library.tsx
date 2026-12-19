@@ -404,7 +404,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
             </div>
             <div className="p-3">
               <h2 className="truncate text-xs font-bold">{asset.name}</h2>
-              <p className="mt-1 text-[9px] text-[#898d85]">{asset.dimensions ?? asset.label}</p>
+              <p className="mt-1 text-[9px] text-[#898d85]">{asset.dimensions ?? (asset.mimeType?.startsWith("video/") && asset.analysisStatus !== "completed" ? "Kategori ej fastställd" : asset.label)}</p>
               {asset.uploadState === "queued" ? <p role="status" className="mt-2 text-[10px] text-[#7b7f77]">Väntar på uppladdning…</p> : null}
               {asset.uploadState === "uploading" ? <p role="status" className="mt-2 text-[10px] text-[#7b7f77]">Laddar upp…</p> : null}
               {asset.uploadState === "failed" ? <p role="alert" className="mt-2 text-[10px] text-[#8d4228]">{asset.uploadError}</p> : null}
