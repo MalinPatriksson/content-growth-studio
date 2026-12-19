@@ -59,6 +59,49 @@ a {
   background-size: 32px 32px;
 }
 
+.legal-copy section + section {
+  margin-top: 2rem;
+}
+
+.legal-copy h2 {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.legal-copy p,
+.legal-copy li {
+  margin-top: 0.75rem;
+  color: #62665e;
+  font-size: 0.875rem;
+  line-height: 1.75;
+}
+
+.legal-copy ul {
+  margin-top: 0.75rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.legal-copy a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.legal-copy strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.legal-copy code {
+  border-radius: 0.25rem;
+  background: #e7e8e1;
+  padding: 0.1rem 0.3rem;
+  font-size: 0.8em;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

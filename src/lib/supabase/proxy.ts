@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const path = request.nextUrl.pathname;
+  if (path === "/terms" || path === "/privacy") return response;
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const fixtures = process.env.NEXT_PUBLIC_ENABLE_FIXTURES !== "false";
@@ -20,7 +23,6 @@ export async function updateSession(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getClaims();
-  const path = request.nextUrl.pathname;
   if (!data?.claims && !path.startsWith("/login") && !path.startsWith("/auth")) {
     if (path.startsWith("/api/")) return NextResponse.json({ error: "Logga in igen." }, { status: 401 });
     const loginUrl = request.nextUrl.clone();
