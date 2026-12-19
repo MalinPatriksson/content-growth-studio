@@ -37,7 +37,7 @@ Last updated 2026-12-20
 - Analysis stores a descriptive name, category, topic, opinion, summary and tags. Existing videos are marked for analysis and can be reanalyzed from the media library.
 - Idea generation can recommend a relevant uploaded original video using its analysis metadata. The editor preselects the recommendation with original audio off; voiceover remains human-recorded or uploaded.
 - Unused video originals can be permanently deleted from Storage and the media library. Deletion is blocked while a project version, voiceover or recording task references the video.
-- The media library accepts multi-file selection. Original files upload sequentially while video thumbnailing and analysis run in the background; a video disappears from the UI immediately when deletion starts, and reappears if deletion fails.
+- The media library accepts multi-file selection. Selected files appear immediately with queued/uploading states; videos show analysis progress and an unverified category until analysis completes. Originals upload sequentially while thumbnailing and analysis run in the background. Deletion hides a video immediately and restores it if removal fails.
 - Applied `20261219232548_grant_service_role_read_media_derivatives.sql` in production to let the deletion API read thumbnail metadata securely.
 - Unpublished, unrendered projects can be deleted with an optional reason. Published or rendered projects and exports in progress are protected. The deleted concept and optional reason are retained as workspace feedback for future ideas.
 - Applied `20261219225730_media_analysis_and_project_feedback.sql` to production Supabase on 2026-12-19. The TikTok migration remains pending.

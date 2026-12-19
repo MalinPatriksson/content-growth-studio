@@ -34,6 +34,23 @@ function assetLabel(kind: MediaAsset["kind"]) {
   return "Vardag";
 }
 
+function assetStatusLabel(asset: LibraryAsset) {
+  if (asset.uploadState === "queued") return "Väntar i kö";
+  if (asset.uploadState === "uploading") return "Laddar upp…";
+  if (asset.uploadState === "failed") return "Uppladdningen misslyckades";
+  if (asset.mimeType?.startsWith("video/")) {
+    if (asset.analysisStatus === "pending") return "Väntar på analys";
+    if (asset.analysisStatus === "processing") return "Analyseras";
+    if (asset.analysisStatus === "failed") return "Analysen misslyckades";
+    if (asset.analysisStatus !== "completed") return "Kategori ej verifierad";
+  }
+  return asset.label;
+}
+
+function normalizeMimeType(file: File) {
+  return file.type === "audio/x-m4a" ? "audio/mp4" : file.type === "audio/x-wav" ? "audio/wav" : file.type;
+}
+
 function analysisNote(result: { audioError?: string | null; audioAnalyzed?: boolean; audioTruncated?: boolean }) {
   if (result.audioError) return result.audioError;
   if (result.audioTruncated) return "Tal analyserades från videons första två minuter.";
@@ -84,9 +101,11 @@ function MediaPreview({ asset }: { asset: MediaAsset }) {
 }
 
 type AnalysisResult = z.infer<typeof mediaAnalysisResponseSchema>;
+type UploadState = "queued" | "uploading" | "failed";
+type LibraryAsset = MediaAsset & { uploadState?: UploadState; uploadError?: string };
 
 export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibraryProps) {
-  const [assetsState, setAssetsState] = useState(initialAssets);
+  const [assetsState, setAssetsState] = useState<LibraryAsset[]>(initialAssets);
   const [filter, setFilter] = useState<(typeof filters)[number][0]>("all");
   const [query, setQuery] = useState("");
   const [showSetup, setShowSetup] = useState(false);
@@ -99,6 +118,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
 
   const assets = useMemo(
     () => assetsState.filter((asset) => (filter === "all" || asset.kind === filter)
+      && (filter === "all" || !asset.mimeType?.startsWith("video/") || asset.analysisStatus === "completed")
       && [asset.name, asset.topic, asset.opinion, asset.summary].some((value) => value?.toLowerCase().includes(query.toLowerCase()))),
     [assetsState, filter, query],
   );
@@ -184,16 +204,15 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
     }
   }
 
-  async function uploadFile(file: File, supabase: Awaited<ReturnType<typeof createClient>>) {
+  async function uploadFile(file: File, assetId: string, supabase: Awaited<ReturnType<typeof createClient>>) {
     if (!context) throw new Error("Arbetsytan saknas.");
-    const mime = file.type === "audio/x-m4a" ? "audio/mp4" : file.type === "audio/x-wav" ? "audio/wav" : file.type;
+    const mime = normalizeMimeType(file);
     if (!file.size) throw new Error("Filen är tom.");
     if (file.size > 50 * 1024 * 1024) throw new Error("Filen är större än projektets nuvarande gräns på 50 MB.");
     if (!z.enum(["video/mp4","video/quicktime","video/webm","image/jpeg","image/png","image/webp","audio/mpeg","audio/mp4","audio/wav","audio/webm"]).safeParse(mime).success) {
       throw new Error("Välj MP4, MOV, WebM, JPG, PNG, WebP, MP3, M4A eller WAV.");
     }
 
-    const assetId = crypto.randomUUID();
     const isVideo = mime.startsWith("video/");
     const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
     const storagePath = `${context.workspaceId}/${assetId}/original.${extension}`;
@@ -218,7 +237,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
     });
     if (inserted.error) throw new Error(`Filen laddades upp men kunde inte registreras: ${inserted.error.message}`);
 
-    const asset: MediaAsset = {
+    const asset: LibraryAsset = {
       id: assetId,
       path: storagePath,
       name: displayName,
@@ -229,9 +248,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       mimeType: mime,
       analysisStatus: isVideo ? "pending" : "skipped",
     };
-    setFilter("all");
-    setQuery("");
-    setAssetsState((current) => [asset, ...current]);
+    setAssetsState((current) => current.map((item) => item.id === assetId ? asset : item));
     if (isVideo) void processVideo(assetId, file, context.workspaceId, supabase);
   }
 
@@ -240,16 +257,43 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       setShowSetup(true);
       return;
     }
+    const queuedAssets: LibraryAsset[] = files.map((file) => {
+      const id = crypto.randomUUID();
+      const mime = normalizeMimeType(file);
+      const kind = mime.startsWith("audio/") ? "audio" : mime.startsWith("image/") ? "image" : "lifestyle";
+      return {
+        id,
+        name: file.name.replace(/\.[^.]+$/, "").trim() || file.name,
+        kind,
+        usedCount: 0,
+        color: "#e8e9e2",
+        label: assetLabel(kind),
+        mimeType: mime,
+        analysisStatus: mime.startsWith("video/") ? "pending" : "skipped",
+        uploadState: "queued",
+      };
+    });
+    setFilter("all");
+    setQuery("");
+    setAssetsState((current) => [...queuedAssets, ...current]);
     setUploading(true);
     setUploadError(null);
     const supabase = createClient();
     const errors: string[] = [];
     for (const [index, file] of files.entries()) {
+      const queuedAsset = queuedAssets[index];
+      setAssetsState((current) => current.map((asset) => asset.id === queuedAsset.id
+        ? { ...asset, uploadState: "uploading" }
+        : asset));
       setUploadStage(`Laddar upp ${index + 1}/${files.length}…`);
       try {
-        await uploadFile(file, supabase);
+        await uploadFile(file, queuedAsset.id, supabase);
       } catch (error) {
-        errors.push(`${file.name}: ${error instanceof Error ? error.message : "Uppladdningen misslyckades."}`);
+        const message = error instanceof Error ? error.message : "Uppladdningen misslyckades.";
+        errors.push(`${file.name}: ${message}`);
+        setAssetsState((current) => current.map((asset) => asset.id === queuedAsset.id
+          ? { ...asset, uploadState: "failed", uploadError: message }
+          : asset));
       }
     }
     if (errors.length) setUploadError(`Kunde inte ladda upp ${errors.length} av ${files.length} filer:\n${errors.join("\n")}`);
@@ -325,6 +369,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       <div className="surface rounded-[20px] p-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex gap-1 overflow-x-auto pb-1 md:pb-0">
+            <span className="flex shrink-0 items-center px-2 text-[10px] font-semibold text-[#898d85]">{assetsState.length} objekt</span>
             {filters.map(([value, label]) => (
               <button key={value} onClick={() => setFilter(value)} className={`shrink-0 rounded-full px-3 py-2 text-[11px] font-semibold ${filter === value ? "bg-[#171916] text-white" : "text-[#696d65] hover:bg-black/5"}`}>{label}</button>
             ))}
@@ -353,18 +398,22 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
               {asset.kind === "lifestyle" ? <div className="absolute bottom-[18%] left-[12%] right-[12%] h-[28%] rotate-[-4deg] rounded-[50%] bg-[#7c6347]/22" /> : null}
               {asset.kind === "audio" ? <div className="absolute inset-0 flex items-center justify-center gap-1">{[18, 35, 54, 28, 62, 44, 22, 38, 18].map((height, index) => <span key={index} className="w-1.5 rounded-full bg-[#5b4b84]/55" style={{ height }} />)}</div> : null}
               </> : <MediaPreview asset={asset} />}
-              <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-[#171916]/75 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">{asset.kind === "audio" ? <Mic2 size={10} /> : asset.kind === "image" ? <ImageIcon size={10} /> : <Film size={10} />}{asset.label}</div>
+              <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-[#171916]/75 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">{asset.kind === "audio" ? <Mic2 size={10} /> : asset.kind === "image" ? <ImageIcon size={10} /> : <Film size={10} />}{assetStatusLabel(asset)}</div>
               {asset.durationSeconds ? <span className="absolute bottom-3 right-3 rounded-full bg-[#171916]/75 px-2 py-1 text-[9px] font-bold text-white">{formatDuration(asset.durationSeconds)}</span> : null}
               {asset.path && <button aria-label={`Öppna ${asset.name}`} className="absolute inset-0 grid place-items-center" onClick={() => void openAsset(asset)}><span className="rounded-full bg-white p-3"><Play size={16} /></span></button>}
             </div>
             <div className="p-3">
               <h2 className="truncate text-xs font-bold">{asset.name}</h2>
               <p className="mt-1 text-[9px] text-[#898d85]">{asset.dimensions ?? asset.label}</p>
+              {asset.uploadState === "queued" ? <p role="status" className="mt-2 text-[10px] text-[#7b7f77]">Väntar på uppladdning…</p> : null}
+              {asset.uploadState === "uploading" ? <p role="status" className="mt-2 text-[10px] text-[#7b7f77]">Laddar upp…</p> : null}
+              {asset.uploadState === "failed" ? <p role="alert" className="mt-2 text-[10px] text-[#8d4228]">{asset.uploadError}</p> : null}
+              {!asset.uploadState && asset.mimeType?.startsWith("video/") && asset.analysisStatus === "pending" ? <p className="mt-2 text-[9px] text-[#7b7f77]">Väntar på analys…</p> : null}
+              {!asset.uploadState && asset.mimeType?.startsWith("video/") && asset.analysisStatus === "processing" ? <p className="mt-2 text-[9px] text-[#7b7f77]">Analyseras i bakgrunden…</p> : null}
               {asset.topic ? <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-[#5f635c]"><strong>Ämne:</strong> {asset.topic}</p> : null}
               {asset.opinion ? <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#5f635c]"><strong>Åsikt:</strong> {asset.opinion}</p> : null}
-              {asset.analysisStatus === "processing" ? <p className="mt-2 text-[9px] text-[#7b7f77]">Analyseras i bakgrunden…</p> : null}
               {asset.analysisNote ? <p className="mt-2 text-[9px] leading-4 text-[#8d4228]">{asset.analysisNote}</p> : null}
-              {asset.mimeType?.startsWith("video/") ? (
+              {asset.mimeType?.startsWith("video/") && !asset.uploadState ? (
                 <div className="mt-3 flex items-center justify-between gap-2">
                   {asset.analysisStatus !== "completed" || asset.analysisNote ? (
                     <button className="flex items-center gap-1.5 text-[10px] font-semibold text-[#505748] disabled:opacity-50" disabled={analyzingIds.includes(asset.id) || deletingId !== null} onClick={() => void retryAnalysis(asset)}>
