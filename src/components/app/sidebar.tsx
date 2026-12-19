@@ -17,7 +17,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { navItems } from "@/components/app/nav-items";
-import { cn, initials } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const icons = {
   home: Home,
@@ -84,7 +84,7 @@ export function Sidebar({ displayName = "Malin Patriksson", role = "Ägare" }: {
         </Link>
         <button className="mt-2 flex w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-white/7">
           <span className="grid size-9 place-items-center rounded-full bg-[#edf6cc] text-xs font-bold text-[#374022]">
-            {initials(displayName)}
+            RM
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-semibold">{displayName}</span>

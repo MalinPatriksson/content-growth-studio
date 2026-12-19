@@ -1,7 +1,7 @@
 import { Bell, ChevronDown } from "lucide-react";
 import { isFixtureMode } from "@/lib/env";
 
-export function Topbar({ brandName = "Spendly", displayName = "Malin Patriksson" }: { brandName?: string; displayName?: string }) {
+export function Topbar({ brandName = "Spendly" }: { brandName?: string }) {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#dadbd4]/80 bg-[#f2f1ec]/90 px-5 backdrop-blur md:px-8">
       <button className="flex min-h-10 items-center gap-2 rounded-full bg-white px-3 text-xs font-semibold shadow-[0_1px_0_rgba(0,0,0,.06)]">
@@ -20,7 +20,7 @@ export function Topbar({ brandName = "Spendly", displayName = "Malin Patriksson"
           <Bell size={18} />
           <span className="absolute right-2.5 top-2.5 size-1.5 rounded-full bg-[#e95c45] ring-2 ring-[#f2f1ec]" />
         </button>
-        <span className="grid size-9 place-items-center rounded-full bg-[#252822] text-[11px] font-bold text-white">{displayName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span>
+        <span className="grid size-9 place-items-center rounded-full bg-[#252822] text-[11px] font-bold text-white">RM</span>
       </div>
     </header>
   );

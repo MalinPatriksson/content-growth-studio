@@ -12,7 +12,7 @@ export default async function StudioLayout({ children }: { children: React.React
     <div className="min-h-screen bg-[#f2f1ec]">
       <Sidebar displayName={context?.displayName} role={context?.role} />
       <div className="lg:pl-[252px]">
-        <Topbar brandName={context?.brandName} displayName={context?.displayName} />
+        <Topbar brandName={context?.brandName} />
         <main className="mx-auto min-h-[calc(100vh-4rem)] max-w-[1500px] px-5 pb-28 pt-7 md:px-8 md:pt-10 lg:pb-12">
           {children}
         </main>
