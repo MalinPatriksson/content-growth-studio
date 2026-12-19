@@ -26,13 +26,13 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   if (!context) return <VideoEditor project={project} assets={[]} demo />;
   const db = await createClient();
   const { workspaceId: workspace_id } = context;
-  const { data: row, error } = await db.from("video_projects").select("current_version_id").match({ workspace_id, id }).single();
+  const { data: row, error } = await db.from("video_projects").select("current_version_id,recommended_media_asset_id").match({ workspace_id, id }).single();
   if (error) throw error;
   const { data, error: mediaError } = await db.from("media_assets")
-    .select("id,storage_bucket,storage_path,original_filename,mime_type").eq("workspace_id", workspace_id).is("deleted_at", null);
+    .select("id,storage_bucket,storage_path,display_name,mime_type").eq("workspace_id", workspace_id).is("deleted_at", null);
   if (mediaError) throw mediaError;
   const assets = data.filter(a => isOriginal(workspace_id, a.storage_bucket, a.storage_path))
-    .map(a => ({ id: a.id, path: a.storage_path, name: a.original_filename, type: a.mime_type }));
+    .map(a => ({ id: a.id, path: a.storage_path, name: a.display_name, type: a.mime_type }));
   const version = row.current_version_id;
   const saved = version ? await db.from("video_versions").select("composition")
     .match({ workspace_id, project_id: id, id: version }).single() : null;
@@ -40,6 +40,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   const composition = saved ? renderCompositionSchema.parse(saved.data.composition) : null;
   const audio = composition?.audio;
   return <VideoEditor project={project} assets={assets} version={version}
-    clip={composition?.clips[0].assetId}
+    clip={composition?.clips[0].assetId ?? row.recommended_media_asset_id ?? undefined}
     audio={audio?.mode === "voiceover" ? assets.find(a => a.path === audio.storagePath)?.id : audio?.mode} />;
 }

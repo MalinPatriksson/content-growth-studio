@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { z } from "zod";
-import { Film, ImageIcon, Mic2, Play, Search, Upload, X } from "lucide-react";
+import { Film, ImageIcon, Mic2, Play, RefreshCw, Search, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/utils";
 import type { MediaAsset } from "@/lib/types";
+import { mediaAnalysisResponseSchema } from "@/lib/media/analysis-schema";
+import { captureVideoPreview, captureVideoThumbnail } from "@/lib/media/video-preview";
 import { createClient } from "@/lib/supabase/client";
 
 const filters = [
@@ -13,6 +16,7 @@ const filters = [
   ["screen_recording", "Skärminspelningar"],
   ["selfie", "Selfie"],
   ["lifestyle", "Vardag"],
+  ["image", "Bilder"],
   ["audio", "Ljud"],
 ] as const;
 
@@ -22,19 +26,131 @@ type MediaLibraryProps = {
   fixtureMode: boolean;
 };
 
+function assetLabel(kind: MediaAsset["kind"]) {
+  if (kind === "audio") return "Voiceover";
+  if (kind === "image") return "Bild";
+  if (kind === "screen_recording") return "Skärminspelning";
+  if (kind === "selfie") return "Selfievideo";
+  return "Vardag";
+}
+
+function analysisNote(result: { audioError?: string | null; audioAnalyzed?: boolean; audioTruncated?: boolean }) {
+  if (result.audioError) return result.audioError;
+  if (result.audioTruncated) return "Tal analyserades från videons första två minuter.";
+  if (!result.audioAnalyzed) return "Ingen tydlig taltranskribering hittades.";
+  return undefined;
+}
+
+function MediaPreview({ asset }: { asset: MediaAsset }) {
+  const [preview, setPreview] = useState<{ key: string; src: string }>();
+  const [failedKey, setFailedKey] = useState<string>();
+  const previewKey = `${asset.kind}:${asset.mimeType ?? ""}:${asset.path ?? ""}:${asset.thumbnailPath ?? ""}`;
+  const src = preview?.key === previewKey ? preview.src : undefined;
+  const loadingFailed = failedKey === previewKey;
+
+  useEffect(() => {
+    let active = true;
+    let localUrl: string | undefined;
+    async function load() {
+      if (!asset.path || asset.kind === "audio") return;
+      const path = asset.thumbnailPath ?? asset.path;
+      const bucket = asset.thumbnailPath ? "media-derivatives" : "media-originals";
+      const { data, error } = await createClient().storage.from(bucket).createSignedUrl(path, 1800);
+      if (error || !data) throw new Error("Förhandsbilden kunde inte hämtas.");
+      if (asset.mimeType?.startsWith("video/") && !asset.thumbnailPath) {
+        const thumbnail = await captureVideoThumbnail(data.signedUrl);
+        localUrl = URL.createObjectURL(thumbnail);
+        if (active) setPreview({ key: previewKey, src: localUrl });
+        else URL.revokeObjectURL(localUrl);
+      } else if (active) {
+        setPreview({ key: previewKey, src: data.signedUrl });
+      }
+    }
+
+    void load().catch(() => {
+      if (active) setFailedKey(previewKey);
+    });
+    return () => {
+      active = false;
+      if (localUrl) URL.revokeObjectURL(localUrl);
+    };
+  }, [asset.kind, asset.mimeType, asset.path, asset.thumbnailPath, previewKey]);
+
+  if (src) return <Image src={src} alt={`Förhandsbild: ${asset.name}`} fill unoptimized sizes="(max-width: 768px) 50vw, 25vw" className="object-contain" />;
+  if (asset.kind === "audio") {
+    return <div className="absolute inset-0 flex items-center justify-center gap-1">{[18, 35, 54, 28, 62, 44, 22, 38, 18].map((height, index) => <span key={index} className="w-1.5 rounded-full bg-[#5b4b84]/55" style={{ height }} />)}</div>;
+  }
+  return <div className={`absolute inset-0 grid place-items-center ${loadingFailed ? "text-black/35" : "text-black/25"}`}>{asset.kind === "image" ? <ImageIcon size={38} /> : <Film size={44} />}</div>;
+}
+
+type AnalysisResult = z.infer<typeof mediaAnalysisResponseSchema>;
+
 export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibraryProps) {
   const [assetsState, setAssetsState] = useState(initialAssets);
   const [filter, setFilter] = useState<(typeof filters)[number][0]>("all");
   const [query, setQuery] = useState("");
   const [showSetup, setShowSetup] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [analyzingIds, setAnalyzingIds] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const assets = useMemo(
-    () => assetsState.filter((asset) => (filter === "all" || asset.kind === filter) && asset.name.toLowerCase().includes(query.toLowerCase())),
+    () => assetsState.filter((asset) => (filter === "all" || asset.kind === filter)
+      && [asset.name, asset.topic, asset.opinion, asset.summary].some((value) => value?.toLowerCase().includes(query.toLowerCase()))),
     [assetsState, filter, query],
   );
+
+  async function saveThumbnail(supabase: Awaited<ReturnType<typeof createClient>>, assetId: string, thumbnail: Blob) {
+    if (!context) throw new Error("Arbetsytan saknas.");
+    const path = `${context.workspaceId}/thumbnails/${assetId}/${crypto.randomUUID()}.jpg`;
+    const uploaded = await supabase.storage.from("media-derivatives").upload(path, thumbnail, { contentType: "image/jpeg", upsert: false });
+    if (uploaded.error) throw new Error(`Förhandsbilden kunde inte sparas: ${uploaded.error.message}`);
+    const inserted = await supabase.from("media_derivatives").insert({
+      workspace_id: context.workspaceId,
+      media_asset_id: assetId,
+      created_by: context.userId,
+      derivative_type: "thumbnail",
+      storage_bucket: "media-derivatives",
+      storage_path: path,
+      mime_type: "image/jpeg",
+      bytes: thumbnail.size,
+    });
+    if (inserted.error) throw new Error(`Förhandsbilden kunde inte registreras: ${inserted.error.message}`);
+    return path;
+  }
+
+  async function sendAnalysis(assetId: string, preview: Awaited<ReturnType<typeof captureVideoPreview>>) {
+    const form = new FormData();
+    if (preview.audio) form.append("audio", preview.audio, preview.audio.type.includes("mp4") ? "voice.m4a" : "voice.webm");
+    form.append("audioTruncated", String(preview.audioTruncated));
+    const response = await fetch(`/api/media/${assetId}/analyze`, { method: "POST", body: form });
+    const payload: unknown = await response.json();
+    if (!response.ok) {
+      const errorMessage = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+        ? payload.error
+        : "Analysen misslyckades.";
+      throw new Error(errorMessage);
+    }
+    const parsed = mediaAnalysisResponseSchema.safeParse(payload);
+    if (!parsed.success) throw new Error("Analysresultatet kunde inte läsas.");
+    return { ...parsed.data, audioError: preview.audioError ?? parsed.data.audioError };
+  }
+
+  function applyAnalysis(assetId: string, result: AnalysisResult) {
+    setAssetsState((current) => current.map((asset) => asset.id === assetId ? {
+      ...asset,
+      name: result.displayName,
+      kind: result.kind,
+      label: assetLabel(result.kind),
+      topic: result.topic,
+      opinion: result.opinion,
+      summary: result.summary,
+      analysisStatus: "completed",
+      analysisNote: analysisNote(result),
+    } : asset));
+  }
 
   async function uploadFile(file: File) {
     if (!context) {
@@ -54,49 +170,118 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
 
     setUploading(true);
     setUploadError(null);
-    const supabase = createClient();
     const assetId = crypto.randomUUID();
-    const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
-    const storagePath = `${context.workspaceId}/${assetId}/original.${extension}`;
-    const kind = file.type.startsWith("audio/") ? "audio" : file.type.startsWith("image/") ? "image" : "screen_recording";
+    let assetInserted = false;
+    const isVideo = mime.startsWith("video/");
+    try {
+      setUploadStage(isVideo ? "Läser bild och ljud…" : "Laddar upp…");
+      const preview = isVideo ? await captureVideoPreview(file) : null;
+      const supabase = createClient();
+      const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+      const storagePath = `${context.workspaceId}/${assetId}/original.${extension}`;
+      const kind = mime.startsWith("audio/") ? "audio" : mime.startsWith("image/") ? "image" : "lifestyle";
+      const displayName = file.name.replace(/\.[^.]+$/, "").trim() || file.name;
 
-    const uploaded = await supabase.storage.from("media-originals").upload(storagePath, file, { contentType: mime, upsert: false });
-    if (uploaded.error) {
-      setUploadError(uploaded.error.message);
+      const uploaded = await supabase.storage.from("media-originals").upload(storagePath, file, { contentType: mime, upsert: false });
+      if (uploaded.error) throw new Error(uploaded.error.message);
+      const inserted = await supabase.from("media_assets").insert({
+        id: assetId,
+        workspace_id: context.workspaceId,
+        brand_id: context.brandId,
+        uploaded_by: context.userId,
+        kind,
+        storage_bucket: "media-originals",
+        storage_path: storagePath,
+        original_filename: file.name,
+        display_name: displayName,
+        mime_type: mime,
+        bytes: file.size,
+        analysis_status: isVideo ? "pending" : "skipped",
+      });
+      if (inserted.error) throw new Error(`Filen laddades upp men kunde inte registreras: ${inserted.error.message}`);
+      assetInserted = true;
+
+      const asset: MediaAsset = {
+        id: assetId,
+        path: storagePath,
+        name: displayName,
+        kind,
+        usedCount: 0,
+        color: "#e8e9e2",
+        label: assetLabel(kind),
+        mimeType: mime,
+        analysisStatus: isVideo ? "pending" : "skipped",
+      };
+      setFilter("all");
+      setQuery("");
+      setAssetsState((current) => [asset, ...current]);
+      if (!preview) return;
+
+      setUploadStage("Sparar förhandsbild…");
+      const thumbnailPath = await saveThumbnail(supabase, assetId, preview.thumbnail);
+      setAssetsState((current) => current.map((item) => item.id === assetId ? { ...item, thumbnailPath } : item));
+
+      setUploadStage("Analyserar namn, ämne och åsikt…");
+      const result = await sendAnalysis(assetId, preview);
+      applyAnalysis(assetId, result);
+      if (result.audioError) setUploadError(`${result.displayName} sparades. ${result.audioError}`);
+    } catch (error) {
+      let message = error instanceof Error ? error.message : "Uppladdningen misslyckades.";
+      if (assetInserted && isVideo) {
+        const supabase = createClient();
+        const { error: statusError } = await supabase.from("media_assets").update({ analysis_status: "failed" })
+          .match({ id: assetId, workspace_id: context.workspaceId });
+        if (statusError) message = `${message} Analysstatusen kunde inte sparas: ${statusError.message}`;
+        setAssetsState((current) => current.map((asset) => asset.id === assetId
+          ? { ...asset, analysisStatus: "failed", analysisNote: message }
+          : asset));
+      }
+      setUploadError(assetInserted ? `Filen sparades men analysen blev inte klar: ${message}` : message);
+    } finally {
       setUploading(false);
+      setUploadStage("");
+    }
+  }
+
+  async function retryAnalysis(asset: MediaAsset) {
+    if (!context || !asset.path || !asset.mimeType?.startsWith("video/")) return;
+    setAnalyzingIds((current) => [...current, asset.id]);
+    setUploadError(null);
+    setAssetsState((current) => current.map((item) => item.id === asset.id
+      ? { ...item, analysisStatus: "processing", analysisNote: undefined }
+      : item));
+    try {
+      const supabase = createClient();
+      const original = await supabase.storage.from("media-originals").createSignedUrl(asset.path, 300);
+      if (original.error || !original.data) throw new Error("Originalvideon kunde inte hämtas.");
+      const preview = await captureVideoPreview(original.data.signedUrl);
+      let thumbnailPath = asset.thumbnailPath;
+      if (!thumbnailPath) {
+        thumbnailPath = await saveThumbnail(supabase, asset.id, preview.thumbnail);
+        setAssetsState((current) => current.map((item) => item.id === asset.id ? { ...item, thumbnailPath } : item));
+      }
+      const result = await sendAnalysis(asset.id, preview);
+      applyAnalysis(asset.id, result);
+      if (result.audioError) setUploadError(`${result.displayName} analyserades utifrån bilden. ${result.audioError}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Analysen misslyckades.";
+      setUploadError(message);
+      setAssetsState((current) => current.map((item) => item.id === asset.id
+        ? { ...item, analysisStatus: "failed", analysisNote: message }
+        : item));
+    } finally {
+      setAnalyzingIds((current) => current.filter((id) => id !== asset.id));
+    }
+  }
+
+  async function openAsset(asset: MediaAsset) {
+    if (!asset.path) return;
+    const { data, error } = await createClient().storage.from("media-originals").createSignedUrl(asset.path, 300);
+    if (error || !data) {
+      setUploadError("Kunde inte öppna originalfilen.");
       return;
     }
-    const inserted = await supabase.from("media_assets").insert({
-      id: assetId,
-      workspace_id: context.workspaceId,
-      brand_id: context.brandId,
-      uploaded_by: context.userId,
-      kind,
-      storage_bucket: "media-originals",
-      storage_path: storagePath,
-      original_filename: file.name,
-      mime_type: mime,
-      bytes: file.size,
-      analysis_status: "pending",
-    });
-    if (inserted.error) {
-      setUploadError(`Filen laddades upp men kunde inte registreras: ${inserted.error.message}`);
-      setUploading(false);
-      return;
-    }
-
-    setFilter("all");
-    setQuery("");
-    setAssetsState((current) => [{
-      id: assetId,
-      path: storagePath,
-      name: file.name,
-      kind,
-      usedCount: 0,
-      color: "#d7e8d2",
-      label: kind === "audio" ? "Voiceover" : kind === "image" ? "Bild" : "Skärminspelning",
-    }, ...current]);
-    setUploading(false);
+    window.location.assign(data.signedUrl);
   }
 
   return (
@@ -114,8 +299,8 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
               <span className="sr-only">Sök i mediabiblioteket</span>
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Sök media" className="h-10 w-full rounded-full border border-[#dcddd7] bg-[#f7f7f3] pl-9 pr-3 text-xs outline-none focus:ring-2 focus:ring-[#d9ff5b]" />
             </label>
-            <input ref={fileInput} type="file" accept="video/*,image/*,audio/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(file).catch(() => { setUploading(false); setUploadError("Uppladdningen misslyckades."); }); event.target.value = ""; }} />
-            <Button size="sm" disabled={uploading} onClick={() => fixtureMode ? setShowSetup(true) : fileInput.current?.click()}><Upload size={14} /> <span className="hidden sm:inline">{uploading ? "Laddar upp…" : "Ladda upp"}</span></Button>
+            <input ref={fileInput} type="file" accept="video/*,image/*,audio/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(file); event.target.value = ""; }} />
+            <Button size="sm" disabled={uploading} onClick={() => fixtureMode ? setShowSetup(true) : fileInput.current?.click()}><Upload size={14} /> <span className="hidden sm:inline">{uploading ? uploadStage || "Laddar upp…" : "Ladda upp"}</span></Button>
           </div>
         </div>
         {uploadError ? <p role="alert" className="mt-3 rounded-xl bg-[#fff0e8] px-3 py-2 text-xs text-[#8d4228]">{uploadError}</p> : null}
@@ -124,24 +309,31 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {assets.map((asset) => (
           <article key={asset.id} className="group surface overflow-hidden rounded-[18px]">
-            <div className="relative aspect-[4/5] overflow-hidden p-3" style={{ backgroundColor: asset.color }}>
-              <div className="absolute inset-3 rounded-[14px] border border-black/5 bg-white/18" />
+            <div className="relative aspect-[4/5] overflow-hidden bg-[#ebece6]">
               {fixtureMode ? <>
+              <div className="absolute inset-3 rounded-[14px] border border-black/5 bg-white/18" />
               {asset.kind === "screen_recording" ? <div className="absolute inset-x-[27%] inset-y-[12%] rounded-[15px] border-[3px] border-[#1d201b] bg-[#f8f8f4] p-1.5 shadow-xl"><div className="h-1.5 w-1/2 rounded-full bg-[#1d201b]/15" /><div className="mt-2 h-8 rounded-md bg-[#d9ff5b]" /><div className="mt-1 h-3 rounded bg-black/8" /><div className="mt-1 h-3 rounded bg-black/5" /></div> : null}
               {asset.kind === "selfie" ? <div className="absolute inset-x-[23%] bottom-0 top-[18%] rounded-t-full bg-[#9f9b91]"><div className="mx-auto mt-5 size-10 rounded-full bg-[#ded9cf]" /></div> : null}
               {asset.kind === "lifestyle" ? <div className="absolute bottom-[18%] left-[12%] right-[12%] h-[28%] rotate-[-4deg] rounded-[50%] bg-[#7c6347]/22" /> : null}
               {asset.kind === "audio" ? <div className="absolute inset-0 flex items-center justify-center gap-1">{[18, 35, 54, 28, 62, 44, 22, 38, 18].map((height, index) => <span key={index} className="w-1.5 rounded-full bg-[#5b4b84]/55" style={{ height }} />)}</div> : null}
-              </> : <div className="absolute inset-0 grid place-items-center text-black/30"><Film size={44} /></div>}
+              </> : <MediaPreview asset={asset} />}
               <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-[#171916]/75 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">{asset.kind === "audio" ? <Mic2 size={10} /> : asset.kind === "image" ? <ImageIcon size={10} /> : <Film size={10} />}{asset.label}</div>
               {asset.durationSeconds ? <span className="absolute bottom-3 right-3 rounded-full bg-[#171916]/75 px-2 py-1 text-[9px] font-bold text-white">{formatDuration(asset.durationSeconds)}</span> : null}
-              {asset.path && <button aria-label={`Öppna ${asset.name}`} className="absolute inset-0 grid place-items-center" onClick={async () => {
-                if (!asset.path) return;
-                const { data } = await createClient().storage.from("media-originals").createSignedUrl(asset.path, 300);
-                if (data) window.location.assign(data.signedUrl);
-                else setUploadError("Kunde inte öppna filen.");
-              }}><span className="rounded-full bg-white p-3"><Play size={16} /></span></button>}
+              {asset.path && <button aria-label={`Öppna ${asset.name}`} className="absolute inset-0 grid place-items-center" onClick={() => void openAsset(asset)}><span className="rounded-full bg-white p-3"><Play size={16} /></span></button>}
             </div>
-            <div className="p-3"><h2 className="truncate text-xs font-bold">{asset.name}</h2><p className="mt-1 text-[9px] text-[#898d85]">{asset.dimensions ?? asset.label}</p></div>
+            <div className="p-3">
+              <h2 className="truncate text-xs font-bold">{asset.name}</h2>
+              <p className="mt-1 text-[9px] text-[#898d85]">{asset.dimensions ?? asset.label}</p>
+              {asset.topic ? <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-[#5f635c]"><strong>Ämne:</strong> {asset.topic}</p> : null}
+              {asset.opinion ? <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#5f635c]"><strong>Åsikt:</strong> {asset.opinion}</p> : null}
+              {asset.analysisNote ? <p className="mt-2 text-[9px] leading-4 text-[#8d4228]">{asset.analysisNote}</p> : null}
+              {asset.mimeType?.startsWith("video/") && (asset.analysisStatus !== "completed" || Boolean(asset.analysisNote)) ? (
+                <button className="mt-3 flex items-center gap-1.5 text-[10px] font-semibold text-[#505748] disabled:opacity-50" disabled={analyzingIds.includes(asset.id)} onClick={() => void retryAnalysis(asset)}>
+                  <RefreshCw size={12} className={analyzingIds.includes(asset.id) ? "animate-spin" : ""} />
+                  {analyzingIds.includes(asset.id) ? "Analyserar bild och tal…" : "Analysera igen"}
+                </button>
+              ) : null}
+            </div>
           </article>
         ))}
       </div>

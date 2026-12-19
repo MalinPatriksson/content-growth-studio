@@ -31,6 +31,15 @@ Last updated 2026-12-19
 - Added the forward-only migration `20261219063000_tiktok_analytics.sql`, but it has not been applied. TikTok app approval, production HTTPS callback, server credentials, and token encryption key are not configured. No TikTok account is connected and this is not live.
 - `npm run check` passes locally with lint, typecheck, ten unit tests and the production build.
 
+## Media analysis and project deletion (implemented locally, migration pending)
+
+- Video uploads create a local thumbnail and extract at most two minutes of audio. The thumbnail and extracted audio are sent separately to OpenAI; the resulting transcript is used transiently to contextualize analysis, not persisted. The original video is not sent.
+- Analysis stores a descriptive name, category, topic, opinion, summary and tags. Existing videos are marked for analysis and can be reanalyzed from the media library.
+- Idea generation can recommend a relevant uploaded original video using its analysis metadata. The editor preselects the recommendation with original audio off; voiceover remains human-recorded or uploaded.
+- Unpublished, unrendered projects can be deleted with an optional reason. Published or rendered projects and exports in progress are protected. The deleted concept and optional reason are retained as workspace feedback for future ideas.
+- Added `20261219231600_media_analysis_and_project_feedback.sql`; it has not been applied. Apply it before using the new database-backed features.
+- After these changes, local lint, typecheck, all 11 unit tests and the production build passed. Browser behavior and live Supabase/OpenAI calls have not been verified.
+
 ## Legal pages (published)
 
 - Added Swedish `/terms` and `/privacy` pages for Content & Growth Studio with the confirmed R&M Group AB details, TikTok read-only data handling, AI generation, storage and the approved 30-day deletion-request target.

@@ -124,6 +124,7 @@ export function VideoEditor({ project, assets, version, clip, audio, demo }: Pro
           {assets.filter(a => a.type.startsWith("video/")).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select></label>
         <Link className="block underline" href="/media">Ladda upp video eller egen röst i mediabiblioteket</Link>
+        <p className="font-normal">Ett matchat klipp är ljudlöst som standard. Skriv en ny voiceover och välj en mänskligt inspelad ljudfil om du vill ge videon en ny riktning.</p>
         <label className="block">Extra text på skärmen (valfritt)<textarea placeholder="Lämna tomt om klippet redan har text" className={field} maxLength={300} value={screenText} onChange={e => setText(e.target.value)} /></label>
         <label className="block">Manus för mänsklig voiceover<textarea className={field} rows={4} maxLength={2000} value={voiceoverScript} onChange={e => setScript(e.target.value)} /></label>
         <label className="block">Ljud<select className={field} disabled={!clipId} value={sound} onChange={e => setSound(e.target.value)}>

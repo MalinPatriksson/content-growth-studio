@@ -12,6 +12,7 @@ const updateSchema = z.object({
   audio: z.union([z.literal("mute"), z.literal("original"), z.uuid()]),
   enqueue: z.boolean(),
 });
+const deleteSchema = z.object({ reason: z.string().trim().max(500).optional().default("") });
 
 function fail(error: string, status = 400) {
   return Response.json({ error }, { status });
@@ -94,4 +95,34 @@ export async function GET(request: Request, { params }: Route) {
   const { data } = await db.storage.from("media-derivatives").createSignedUrl(path, 300, { download: "studio.mp4" });
   if (!data) return fail("Kunde inte skapa nedladdningslänken.", 500);
   return Response.json({ status: job.status, url: data.signedUrl });
+}
+
+export async function DELETE(request: Request, { params }: Route) {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) return fail("Ogiltigt projekt-ID.");
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return fail("Ogiltig borttagningsbegäran.");
+  }
+  const parsed = deleteSchema.safeParse(body);
+  if (!parsed.success) return fail("Anledningen får vara högst 500 tecken.");
+
+  const context = await getStudioContext();
+  if (!context || context.role === "reviewer") return fail("Behörighet saknas.", 403);
+  const db = await createClient();
+  const { error } = await db.rpc("remove_unpublished_project", {
+    target_project_id: id,
+    target_workspace_id: context.workspaceId,
+    feedback_reason: parsed.data.reason || null,
+  });
+  if (error) {
+    if (error.message.includes("PROJECT_NOT_FOUND")) return fail("Projektet hittades inte.", 404);
+    if (error.message.includes("PROJECT_DELETE_FORBIDDEN")) return fail("Behörighet saknas.", 403);
+    if (error.message.includes("PROJECT_DELETE_PROTECTED")) return fail("Exporterade eller publicerade projekt lämnas kvar.", 409);
+    if (error.message.includes("PROJECT_EXPORT_IN_PROGRESS")) return fail("Vänta tills exporten är klar innan projektet tas bort.", 409);
+    return fail("Projektet kunde inte tas bort.", 500);
+  }
+  return Response.json({ deleted: true });
 }

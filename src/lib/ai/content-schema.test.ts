@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { generatedProjectSchema, generationRequestSchema } from "@/lib/ai/content-schema";
+import { generatedIdeaSchema, generatedProjectSchema, generationRequestSchema } from "@/lib/ai/content-schema";
 
 describe("content generation schemas", () => {
   it("accepts a complete short-form project", () => {
-    const result = generatedProjectSchema.safeParse({
+    const result = generatedIdeaSchema.safeParse({
       title: "Kaffet är oskyldigt",
       concept: "En rak vinkel om vardagsutgifter och vanor.",
       hook: "Sluta skylla på kaffet.",
@@ -14,6 +14,7 @@ describe("content generation schemas", () => {
       caption: "Vad har du slutat ifrågasätta?",
       hashtags: ["privatekonomi", "spendly"],
       coverSuggestion: "Kaffet är oskyldigt",
+      matchedMediaAssetId: null,
     });
     expect(result.success).toBe(true);
   });

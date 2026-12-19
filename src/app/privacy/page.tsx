@@ -23,7 +23,8 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Konto och arbetsyta:</strong> e-postadress, visningsnamn, inbjudan och roll/behörighet.</li>
           <li><strong>Projekt och material:</strong> briefar, manus, captions, kommentarer, projektinställningar samt filer som du eller arbetsytan laddar upp, till exempel video, bild och mänskligt inspelad voiceover. Material kan innehålla personuppgifter om dig eller andra personer.</li>
-          <li><strong>AI-förfrågningar:</strong> texten och relevanta projekt- och varumärkesuppgifter som behövs när du själv begär AI-genererade textförslag.</li>
+          <li><strong>AI-förfrågningar och mediaanalys:</strong> text och relevanta projekt-/varumärkesuppgifter vid textgenerering. För att namnge och matcha videor skickas en stillbild och, när ljud kan läsas i webbläsaren, ett ljudspår på högst två minuter för transkribering. Originalvideon skickas inte. Den råa transkriberingen sparas inte; ämne, åsikt, sammanfattning och sökord kan sparas i arbetsytan.</li>
+          <li><strong>Feedbackminne:</strong> när ett opublicerat och oexporterat projekt raderas sparas dess titel, koncept, hook och eventuell borttagningsorsak för att undvika liknande framtida förslag.</li>
           <li><strong>TikTok, om du ansluter ett konto:</strong> konto-ID, visningsnamn och godkända scopes samt offentliga videors ID, titel/beskrivning, länk, publiceringstid, längd, visningar, likes, kommentarer och delningar. Åtkomst- och refresh-token lagras krypterade på servern.</li>
           <li><strong>Teknisk information:</strong> uppgifter som krävs för inloggning, drift, felsökning och säkerhet. Vercel och andra leverantörer kan behandla anslutnings- och serverloggar enligt sina tjänster och inställningar.</li>
         </ul>
@@ -34,6 +35,8 @@ export default function PrivacyPage() {
         <ul>
           <li>Skapa konton, hantera inbjudningar och ge behöriga användare tillgång till arbetsytan för att tillhandahålla tjänsten.</li>
           <li>Lagra projekt och media, skapa textutkast på din begäran samt tillhandahålla redigering och export.</li>
+          <li>Analysera en representativ bildruta och tal från ett videoklipp för att föreslå beskrivande metadata och matcha klippet med projektidéer.</li>
+          <li>Använda sparad borttagningsfeedback för att minska upprepningar i nya idéförslag.</li>
           <li>Skydda tjänsten, kontrollera behörigheter och förebygga missbruk eller säkerhetsincidenter.</li>
           <li>På din uttryckliga begäran ansluta TikTok och läsa de offentliga profil- och videouppgifter som TikTok API gör tillgängliga.</li>
         </ul>
@@ -46,7 +49,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Vercel:</strong> hosting av webbapplikationen och teknisk drift.</li>
           <li><strong>Supabase:</strong> autentisering, databas och privat fillagring. Det anslutna projektet är placerat i EU-regionen <code>eu-west-1</code>.</li>
-          <li><strong>OpenAI:</strong> text i briefar och relevanta projekt-/varumärkesuppgifter skickas till API:t när en användare begär textgenerering. API-anropen använder <code>store: false</code>. Vi skickar inte uppladdade video- eller ljudfiler till textgenereringen.</li>
+          <li><strong>OpenAI:</strong> text i briefar och relevanta projekt-/varumärkesuppgifter skickas vid textgenerering. Vid videoanalys skickas en stillbild samt ett ljudspår (högst två minuter) separat för att transkribera tal. Själva videofilen skickas inte och rå transkribering sparas inte. Text- och bildanalys använder <code>store: false</code>.</li>
           <li><strong>TikTok:</strong> om kontot ansluts, för OAuth-inloggning och hämtning av de videouppgifter och mätvärden som behörigheterna medger.</li>
         </ul>
         <p>Vi säljer inte personuppgifter. Leverantörerna kan även behandla tekniska uppgifter enligt sina egna integritets- och tjänstevillkor. Läs mer hos <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noreferrer">Vercel</a>, <a href="https://supabase.com/privacy" target="_blank" rel="noreferrer">Supabase</a>, <a href="https://openai.com/policies/privacy-policy" target="_blank" rel="noreferrer">OpenAI</a> och <a href="https://www.tiktok.com/legal/page/eea/privacy-policy/en" target="_blank" rel="noreferrer">TikTok</a>.</p>
@@ -60,6 +63,7 @@ export default function PrivacyPage() {
       <section>
         <h2>6. Hur länge vi sparar uppgifter</h2>
         <p>Konton, projekt, uppladdat material och importerad TikTok-statistik sparas medan arbetsytan används. Arbetsytans ägare kan begära radering via <a href="mailto:info@rmdesign.se">info@rmdesign.se</a>. Vi tar då bort aktiva uppgifter som omfattas av begäran inom 30 dagar, om vi inte måste spara vissa uppgifter enligt lag. Säkerhetskopior kan finnas kvar till dess att leverantörernas ordinarie backupcykler har löpt ut.</p>
+        <p>Vid radering av ett opublicerat och oexporterat projekt behålls titel, koncept, hook och eventuell angiven orsak i arbetsytans feedbackminne så att framtida idéer kan undvika liknande innehåll. Feedbackminnet raderas när arbetsytans uppgifter raderas på begäran.</p>
         <p>Att koppla från TikTok raderar anslutningens token och stoppar fortsatt synkning. Importerade videouppgifter, mätvärden och kopplingar till Studio-projekt behålls tills de raderas separat eller arbetsytans innehåll tas bort.</p>
       </section>
 

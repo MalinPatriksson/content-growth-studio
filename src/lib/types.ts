@@ -20,6 +20,13 @@ export type VideoProject = {
 
 export type MediaAsset = {
   path?: string;
+  thumbnailPath?: string;
+  mimeType?: string;
+  analysisStatus?: "pending" | "processing" | "completed" | "failed" | "skipped";
+  topic?: string;
+  opinion?: string;
+  summary?: string;
+  analysisNote?: string;
   id: string;
   name: string;
   kind: "screen_recording" | "selfie" | "lifestyle" | "image" | "audio";

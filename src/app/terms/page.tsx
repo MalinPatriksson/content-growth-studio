@@ -32,7 +32,7 @@ export default function TermsPage() {
 
       <section>
         <h2>4. AI-funktioner och publicering</h2>
-        <p>När du begär textförslag kan den brief och projektinformation som behövs skickas till OpenAI API för textgenerering. Förfrågningarna använder avstängd lagring av Responses API-resultat, men leverantören behandlar förfrågningen enligt sina egna villkor och integritetsregler.</p>
+        <p>När du begär textförslag skickas relevant brief och projektinformation till OpenAI. Vid videoanalys skickas en stillbild och, om ljud kan läsas, ett separat ljudspår på högst två minuter för transkribering. Originalvideon skickas inte och rå transkribering sparas inte. Analysen föreslår namn, ämne, åsikt, kategori och sökord. Text- och bildanalys använder avstängd lagring av Responses API-resultat; leverantören behandlar uppgifterna enligt sina egna villkor och integritetsregler.</p>
         <p>AI-utkast kan innehålla fel och ska granskas av dig innan användning. Vi lovar inte att innehåll blir viralt, engagerar en viss publik eller ger ett visst affärsresultat. Tjänsten genererar inte AI-röster. Voiceover spelas in eller laddas upp av en människa.</p>
         <p>Tjänsten publicerar inte automatiskt till TikTok och startar eller finansierar inte annonser. TikTok-analysen är endast läsning av de uppgifter som den godkända TikTok-integrationen tillhandahåller. Den visar inte tittartid eller retention.</p>
       </section>
@@ -55,7 +55,7 @@ export default function TermsPage() {
 
       <section>
         <h2>8. Avslut och radering</h2>
-        <p>Arbetsytans ägare kan begära att åtkomst eller innehåll tas bort. Kontakta <a href="mailto:info@rmdesign.se">info@rmdesign.se</a>. Vi tar bort aktiva personuppgifter och innehåll som omfattas av begäran inom 30 dagar, med undantag för uppgifter som måste bevaras enligt lag. Säkerhetskopior raderas enligt de berörda leverantörernas cykler.</p>
+        <p>Opublicerade och oexporterade projekt kan raderas permanent. Projektets titel, koncept, hook och eventuell angiven orsak sparas därefter i arbetsytans feedbackminne för framtida idéförslag. Publicerade projekt och projekt med färdig export kan inte raderas på det sättet. Arbetsytans ägare kan begära att åtkomst eller innehåll tas bort. Kontakta <a href="mailto:info@rmdesign.se">info@rmdesign.se</a>. Vi tar bort aktiva personuppgifter och innehåll som omfattas av begäran inom 30 dagar, med undantag för uppgifter som måste bevaras enligt lag. Säkerhetskopior raderas enligt de berörda leverantörernas cykler.</p>
         <p>Om du kopplar från TikTok tas den lokala anslutningen och lagrade åtkomsttoken bort, men tidigare importerad statistik och dess projektkopplingar raderas inte automatiskt. Du kan begära radering separat.</p>
       </section>
 

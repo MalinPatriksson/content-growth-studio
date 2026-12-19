@@ -86,21 +86,45 @@ export async function getMediaAssets(workspaceId: string): Promise<MediaAsset[]>
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("media_assets")
-    .select("id, original_filename, storage_path, kind, duration_ms, width, height, analysis")
+    .select("id, display_name, storage_path, kind, mime_type, analysis_status, duration_ms, width, height, analysis")
     .eq("workspace_id", workspaceId)
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
   if (error) throw error;
 
-  return (data ?? []).map((row, index) => ({
-    id: row.id,
-    name: row.original_filename,
-    path: row.storage_path,
-    kind: row.kind === "published_video" ? "lifestyle" : row.kind,
-    durationSeconds: row.duration_ms ? row.duration_ms / 1000 : undefined,
-    dimensions: row.width && row.height ? `${row.width} × ${row.height}` : undefined,
-    usedCount: typeof row.analysis?.used_count === "number" ? row.analysis.used_count : 0,
-    color: accents[index % accents.length],
-    label: row.kind === "screen_recording" ? "Skärminspelning" : row.kind === "selfie" ? "Selfievideo" : row.kind === "audio" ? "Voiceover" : row.kind === "image" ? "Bild" : "Vardagsklipp",
-  }));
+  const { data: derivatives, error: derivativesError } = await supabase.from("media_derivatives")
+    .select("media_asset_id, storage_path")
+    .eq("workspace_id", workspaceId)
+    .eq("derivative_type", "thumbnail")
+    .order("created_at", { ascending: false });
+  if (derivativesError) throw derivativesError;
+  const thumbnailByAsset = new Map((derivatives ?? []).map((row) => [row.media_asset_id, row.storage_path]));
+
+  return (data ?? []).map((row, index) => {
+    const analysis = row.analysis && typeof row.analysis === "object" && !Array.isArray(row.analysis)
+      ? row.analysis as Record<string, unknown>
+      : {};
+    const text = (value: unknown) => typeof value === "string" ? value : undefined;
+    const analysisNote = text(analysis.audio_error)
+      ?? (analysis.audio_truncated === true ? "Tal analyserades från videons första två minuter." : undefined)
+      ?? (analysis.audio_analyzed === false ? "Ingen tydlig taltranskribering hittades." : undefined);
+    return {
+      id: row.id,
+      name: row.display_name,
+      path: row.storage_path,
+      thumbnailPath: thumbnailByAsset.get(row.id),
+      mimeType: row.mime_type,
+      analysisStatus: row.analysis_status,
+      topic: text(analysis.topic),
+      opinion: text(analysis.opinion),
+      summary: text(analysis.summary),
+      analysisNote,
+      kind: row.kind === "published_video" ? "lifestyle" : row.kind,
+      durationSeconds: row.duration_ms ? row.duration_ms / 1000 : undefined,
+      dimensions: row.width && row.height ? `${row.width} × ${row.height}` : undefined,
+      usedCount: typeof analysis.used_count === "number" ? analysis.used_count : 0,
+      color: accents[index % accents.length],
+      label: row.kind === "screen_recording" ? "Skärminspelning" : row.kind === "selfie" ? "Selfievideo" : row.kind === "audio" ? "Voiceover" : row.kind === "image" ? "Bild" : "Vardagsklipp",
+    };
+  });
 }

@@ -17,6 +17,19 @@ export const generatedProjectsSchema = z.object({
   projects: z.array(generatedProjectSchema).min(1).max(30),
 });
 
+export const generatedIdeaSchema = generatedProjectSchema.extend({
+  matchedMediaAssetId: z.uuid().nullable(),
+});
+
+export const generatedIdeasSchema = z.object({
+  projects: z.array(generatedIdeaSchema).min(1).max(30),
+});
+
+export const generatedIdeaResponseSchema = z.object({
+  projects: z.array(generatedIdeaSchema.extend({ matchedMediaName: z.string().nullable() })),
+  savedIds: z.array(z.uuid()),
+});
+
 export const generationRequestSchema = z.object({
   workspaceId: z.uuid(),
   brandId: z.uuid(),
@@ -26,3 +39,5 @@ export const generationRequestSchema = z.object({
 });
 
 export type GeneratedProject = z.infer<typeof generatedProjectSchema>;
+export type GeneratedIdea = z.infer<typeof generatedIdeaSchema>;
+export type GeneratedIdeaResult = z.infer<typeof generatedIdeaResponseSchema>["projects"][number];
