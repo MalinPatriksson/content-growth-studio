@@ -25,14 +25,17 @@ Last updated 2026-12-20
 - Authenticated uploads, server-rendered pages, duplicate enqueue, render and signed download passed. The 12.67-second clip was padded to 13 seconds. The downloaded H.264/AAC file is in ignored worker/output/brollopsbudget-slutprov.mp4. Source and output audio correlation exceeded 0.999 at the start and end. Remote test objects and account were removed.
 - Reference observations and proposed experiments are in TIKTOK_REFERENCES.md. No changes were made to AI generation rules.
 
-## TikTok analytics (migration applied; production app deployment pending)
+## TikTok analytics (production deployed; Sandbox connected)
 
 - Existing OAuth, encrypted token storage, refresh/revocation, public video import and owner/admin checks were extended to request `user.info.basic`, `user.info.stats` and `video.list`. OAuth still requires the exact HTTPS callback in the Developer Portal.
 - Manual sync imports actual TikTok profile counts and public video metrics. It stores a timestamped history row for each video and account snapshot; the dashboard shows follower history and change since the preceding video sync.
 - A daily Vercel Cron route is prepared and protected by `CRON_SECRET`. Manual sync and scheduled sync call the same workspace-scoped import routine. The cron will only run after deployment and Vercel environment configuration.
 - AI analysis categorizes hooks, subjects and formats only for manually linked Studio projects. Performance totals and rates are calculated from stored TikTok API values; AI categories and proposed tests are labeled as interpretations/hypotheses, not verified facts. No publishing or ad spend is automated.
-- The forward-only TikTok migration was applied to production as version `20261220224855`; RLS is enabled and forced on all four TikTok tables, with workspace-scoped read policies and explicit authenticated/service-role grants. The user reports that the TikTok Developer Sandbox and Vercel Production variables are configured. Local TikTok credentials and callback are present; encryption and cron secrets are stored in ignored `.env.local`.
-- The app, updated legal text and Vercel Cron config have not been deployed yet. The local token-encryption key was rotated after its prior value appeared in an IDE selection; update the Vercel Production `TIKTOK_TOKEN_ENCRYPTION_KEY` from `.env.local` before deploying or starting OAuth. No TikTok connection exists yet, so rotation will not invalidate stored tokens.
+- The forward-only TikTok migration was applied to production as version `20261220224855`; RLS is enabled and forced on all four TikTok tables, with workspace-scoped read policies and explicit authenticated/service-role grants.
+- Commit `aef9aa1` deployed the OAuth flow, encrypted tokens, video/profile import, manual sync, analysis UI, AI pattern analysis, and daily Vercel Cron configuration. The user confirmed the rotated encryption key is configured in Vercel Production before OAuth.
+- Spendly Sandbox is connected with `user.info.basic`, `user.info.stats` and `video.list`. The first sync imported 200 videos and stored 200 video snapshots plus one account snapshot; it returned 208 followers. The importer is capped at the 200 most recent videos per sync; retention/watch time is unavailable. Historical trends begin at the first saved sync.
+- No imported videos are linked to Studio projects yet, so AI pattern analysis and variants require manual project linking first.
+- A production hydration warning was traced to date rendering at the UTC/Stockholm day boundary. Date formatting now pins `Europe/Stockholm`; deploy and verify this fix.
 - `OPENAI_MEDIA_MODEL` is optional and intentionally blank locally: video-image analysis falls back to `OPENAI_MODEL`.
 - `npm run check` passes locally with lint, typecheck, 17 unit tests and the production build. OAuth against the configured Sandbox account and Vercel Cron have not been exercised.
 

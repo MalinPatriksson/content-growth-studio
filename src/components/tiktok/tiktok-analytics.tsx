@@ -51,7 +51,12 @@ type InsightResult = {
 };
 
 const numberFormat = new Intl.NumberFormat("sv-SE");
-const dateFormat = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", year: "numeric" });
+const dateFormat = new Intl.DateTimeFormat("sv-SE", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/Stockholm",
+});
 
 async function postJson(url: string, body?: object) {
   const response = await fetch(url, {

@@ -69,7 +69,7 @@ export function TikTokConnectionPanel({ configured, configError, connection, sto
           <p className="flex items-center gap-2 text-sm font-bold text-[#45651b]"><CheckCircle2 size={16} /> Ansluten som {connection.displayName}</p>
           <p className="mt-2 text-[11px] leading-5 text-[#617345]">
             Behörigheter: {connection.scopes.join(", ")} · {connection.lastSyncedAt
-              ? `Senaste synk ${new Intl.DateTimeFormat("sv-SE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(connection.lastSyncedAt))}`
+              ? `Senaste synk ${new Intl.DateTimeFormat("sv-SE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Stockholm" }).format(new Date(connection.lastSyncedAt))}`
               : "Ingen synk har körts ännu"}
           </p>
           {connection.followerCount !== null ? (
