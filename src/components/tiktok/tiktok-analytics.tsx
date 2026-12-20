@@ -28,7 +28,7 @@ type Props = {
 };
 
 type InsightResult = {
-  measuredVideoCount: number;
+  analyzedVideoCount: number;
   syncedAt: string;
   performance: Array<{
     dimension: string;
@@ -155,7 +155,7 @@ export function TikTokAnalytics({ connection, videos, projects, storageReady, ca
             <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#7d8179]">TikTok · verifierad organisk data</p>
             <h1 className="editorial-title mt-3 text-[42px] leading-[.98] md:text-[56px]">Lär av det som fungerar.</h1>
             <p className="mt-4 max-w-2xl text-sm leading-6 text-[#6d716a]">
-              Importera offentliga Spendly-videor och länka dem manuellt till rätt Studio-projekt. Endast länkade projekt kan bli underlag för variantutkast.
+              Importera offentliga Spendly-videor och analysera kontots mönster. Länkning till Studio-projekt görs manuellt och krävs för att skapa variantutkast.
             </p>
             <p className="mt-2 max-w-2xl text-[11px] leading-5 text-[#777b73]">
               TikTok bekräftar inlägget och mätvärdena, inte att videons innehåll matchar projektet. Kontrollera kopplingen själv; du kan ändra den senare.
@@ -439,7 +439,7 @@ function InsightReport({ insights }: { insights: InsightResult }) {
         <div>
           <h2 className="text-sm font-bold">Kreativa mönster</h2>
           <p className="mt-1 text-[10px] leading-4 text-[#777b73]">
-            {insights.measuredVideoCount} länkade videor · mätvärden hämtade {dateFormat.format(new Date(insights.syncedAt))}
+            {insights.analyzedVideoCount} importerade videor · mätvärden hämtade {dateFormat.format(new Date(insights.syncedAt))}
           </p>
         </div>
         <span className="w-fit rounded-full bg-[#edf6cc] px-2.5 py-1 text-[10px] font-bold text-[#4c6523]">
@@ -474,7 +474,7 @@ function InsightReport({ insights }: { insights: InsightResult }) {
         ))}
       </div>
       <p className="mt-3 text-[10px] leading-4 text-[#777b73]">
-        Mätvärdena ovan är faktiska TikTok-värden. Hook-, ämnes- och formatgrupper är AI-tolkningar av länkade projekt, inte verifierade etiketter. Små urval ger osäkra jämförelser; samband bevisar inte orsak, retention eller affärsresultat.
+        Mätvärdena ovan är faktiska TikTok-värden. Hook-, ämnes- och formatgrupper är AI-uppskattningar från TikTok-text, videolängd och eventuella länkade projektanteckningar; videobilder analyseras inte. Små urval ger osäkra jämförelser; samband bevisar inte orsak, retention eller affärsresultat.
       </p>
       {insights.testHypotheses.length > 0 ? (
         <div className="mt-4 rounded-xl bg-[#fff9eb] p-3">
