@@ -2,11 +2,11 @@
 
 Last updated 2026-12-21
 
-## TikTok archive and original clips (local)
+## TikTok archive and original clips
 
 - Manual sync continues across batches using a saved cursor. The dashboard shows 30 more posts at a time. Owners and admins can link or unlink original videos from the latest 1,000 library clips.
 - Creative analysis covers the latest 200 imported posts and reports hashtags, Stockholm publishing windows and engagement rankings. Linked clip summaries are displayed separately and are excluded from the AI request.
-- Local lint, typecheck, 19 tests and production build passed. Apply 20261221001500_tiktok_video_backfill_and_original_media.sql before deployment. Verify sync resumption, media linking and the report with an authenticated account.
+- Local lint, typecheck, 19 tests and production build passed. Applied 20261221001500_tiktok_video_backfill_and_original_media.sql in production using the existing media uniqueness constraint. Both columns passed API checks. Verify sync resumption, media linking and the report with an authenticated account.
 
 ## Connected locally
 

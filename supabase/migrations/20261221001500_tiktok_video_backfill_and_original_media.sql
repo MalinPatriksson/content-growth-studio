@@ -3,9 +3,6 @@ begin;
 alter table public.tiktok_connections
   add column video_sync_cursor bigint check (video_sync_cursor is null or video_sync_cursor >= 0);
 
-alter table public.media_assets
-  add constraint media_assets_id_workspace_unique unique (id, workspace_id);
-
 alter table public.tiktok_videos
   add column original_media_asset_id uuid,
   add constraint tiktok_video_original_media_workspace_fk
