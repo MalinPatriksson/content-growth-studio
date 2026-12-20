@@ -5,6 +5,7 @@ Last updated 2026-12-20
 ## Connected locally
 
 - The linked Supabase project is content-growth-studio (cxefwpuxdrufzwiqnrlo, eu-west-1). The six approved migrations and the service-role grant correction were applied in the previous session.
+- Applied `20261220013812_browser_video_compatibility.sql` and `20261220013825_project_first_comment.sql` to production before deploying commit `7b7befc`.
 - Public signup is disabled. A shared invited owner belongs to R&M Group. Malin and Robert have distinct creator profiles, with one shared audit identity. The owner invitation is still unconfirmed. No duplicate invitation was sent.
 - Local fixture mode is off. The overview, project list, creation form, media library and single-clip editor read authenticated workspace data. Private direct uploads are limited to 50 MiB per file.
 - The generator saves Swedish concepts with OpenAI storage disabled. Original media stays in private Storage. The editor saves project fields and versioned compositions, selects uploaded human audio, original audio or silence, and queues MP4 exports. Repeated exports of the same version reuse the job. Download links expire after five minutes.
@@ -45,14 +46,15 @@ Last updated 2026-12-20
 - Applied `20261219225730_media_analysis_and_project_feedback.sql` to production Supabase on 2026-12-19. The TikTok migration remains pending.
 - Local lint, typecheck, all 11 unit tests and the production build passed. After the migration, the live media page loaded with its three existing assets; OpenAI media analysis has not been run against live uploads.
 
-## Mobile video compatibility (migration applied; app deployment pending)
+## Mobile video compatibility (production deployed; Mac worker update pending)
 
 - Browser decoding failures now fall back to the FFmpeg worker, which extracts the thumbnail and up to two minutes of audio, creates an H.264/AAC MP4 proxy, and analyzes the image/transcription without sending the original video to OpenAI.
 - The media library polls analysis state and opens the compatible proxy on desktop while preserving the original media asset.
-- Migration `20261220013812_browser_video_compatibility.sql` adds proxy derivative support and marks pending mobile videos for worker processing. The migration is applied; deploy the app and updated worker, then start `npm run worker` on the Mac before the queued recordings can finish.
-- Four existing `RPReplay_Final…mp4` uploads were found with no thumbnail and pending analysis; none were modified or deleted during this code change.
+- Migration `20261220013812_browser_video_compatibility.sql` adds proxy derivative support and marks pending mobile videos for worker processing. The migration and app are live; pull the latest `main` on the Mac and restart `npm run worker` before the queued recordings can finish.
+- Four existing `RPReplay_Final…mp4` uploads were marked for worker processing. Their original files were not changed or deleted.
+- `npm run check` passes with lint, typecheck, 15 unit tests and the production build.
 
-## Project publishing prep and voiceover (migration applied; app deployment pending)
+## Project publishing prep and voiceover (production deployed)
 
 - Generated project ideas now include a natural economic connection without requiring economics to dominate every concept.
 - The editor exposes editable title, caption, hashtags and a first-comment draft. The comment is stored for manual posting; the app does not publish it.
