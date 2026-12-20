@@ -5,6 +5,10 @@ import { isOriginal, renderCompositionSchema } from "@/lib/render/composition";
 
 type Route = { params: Promise<{ id: string }> };
 const updateSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  caption: z.string().max(2200).optional(),
+  hashtags: z.array(z.string().regex(/^[A-Za-z0-9_ÅÄÖåäö]+$/).max(60)).max(8).optional(),
+  firstComment: z.string().max(500).optional(),
   screenText: z.string().trim().max(300),
   voiceoverScript: z.string().max(2000),
   durationSeconds: z.number().int().min(1).max(600),
@@ -30,7 +34,7 @@ export async function PATCH(request: Request, { params }: Route) {
     .match({ workspace_id, id }).is("archived_at", null).single();
   if (!project) return fail("Projektet hittades inte.", 404);
 
-  const { screenText, voiceoverScript, durationSeconds, clipId, audio, enqueue } = parsed.data;
+  const { title, caption, hashtags, firstComment, screenText, voiceoverScript, durationSeconds, clipId, audio, enqueue } = parsed.data;
   const durationMs = durationSeconds * 1000;
   let versionId = null;
   if (!clipId && enqueue) return fail("Välj en video först.");
@@ -64,6 +68,10 @@ export async function PATCH(request: Request, { params }: Route) {
   }
   const { error } = await db.from("video_projects").update({
     screen_text: screenText, voiceover_script: voiceoverScript, target_duration_ms: durationMs, current_version_id: versionId,
+    ...(title !== undefined ? { title } : {}),
+    ...(caption !== undefined ? { caption } : {}),
+    ...(hashtags !== undefined ? { hashtags } : {}),
+    ...(firstComment !== undefined ? { first_comment: firstComment } : {}),
   }).match({ workspace_id, id }).select("id").single();
   if (error) return fail("Projektet kunde inte sparas.", 403);
   if (enqueue && versionId) {

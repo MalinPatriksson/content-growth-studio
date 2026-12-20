@@ -34,6 +34,7 @@ Permanenta regler:
 - Skriv naturligt svenskt talspråk, konkret och personligt.
 - Välj bara ämnen med tydlig diskussionspotential: igenkänning, vardagsfriktion, ett dilemma eller en uppfattning som människor kan hålla med om eller invända mot.
 - Ge varje idé en tydlig tes som naturligt kan väcka kommentarer och delningar; undvik neutrala, generiska ämnen och konstruerat rage bait.
+- Ge varje idé en naturlig koppling till ekonomi någonstans i projektet, till exempel genom vardagsval, vanor, prioriteringar, konsumtion eller relationer. Ekonomin behöver inte vara huvudämnet; variera hur framträdande kopplingen är och gör inte varje idé till ett budget- eller spartips.
 - Använd en oväntad eller motsatt vinkel när den passar ämnet och går att uttrycka sakligt. Tvinga aldrig fram en motåsikt som motsäger verifierade fakta.
 - Undvik generiska AI-formuleringar och traditionell reklamton.
 - Hitta aldrig på personliga erfarenheter, priser, statistik, resultat eller produktfunktioner.

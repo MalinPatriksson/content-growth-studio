@@ -31,8 +31,19 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   const { data, error: mediaError } = await db.from("media_assets")
     .select("id,storage_bucket,storage_path,display_name,mime_type").eq("workspace_id", workspace_id).is("deleted_at", null);
   if (mediaError) throw mediaError;
+  const { data: derivatives, error: derivativeError } = await db.from("media_derivatives")
+    .select("media_asset_id,derivative_type,storage_path").eq("workspace_id", workspace_id)
+    .eq("derivative_type", "browser_proxy");
+  if (derivativeError) throw derivativeError;
+  const proxyByAsset = new Map((derivatives ?? []).map((item) => [item.media_asset_id, item.storage_path]));
   const assets = data.filter(a => isOriginal(workspace_id, a.storage_bucket, a.storage_path))
-    .map(a => ({ id: a.id, path: a.storage_path, name: a.display_name, type: a.mime_type }));
+    .map(a => ({
+      id: a.id,
+      path: proxyByAsset.get(a.id) ?? a.storage_path,
+      bucket: proxyByAsset.has(a.id) ? "media-derivatives" as const : "media-originals" as const,
+      name: a.display_name,
+      type: a.mime_type,
+    }));
   const version = row.current_version_id;
   const saved = version ? await db.from("video_versions").select("composition")
     .match({ workspace_id, project_id: id, id: version }).single() : null;

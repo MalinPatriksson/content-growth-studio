@@ -31,5 +31,6 @@ describe("buildContentPrompt", () => {
     expect(prompt).toContain("En enkel vardag kan vara bättre än en dyr upplevelse");
     expect(prompt).toContain("För generiskt, jag vill ha en tydligare vardagsåsikt.");
     expect(prompt).toContain("originalljud");
+    expect(prompt).toContain("Ekonomin behöver inte vara huvudämnet");
   });
 });

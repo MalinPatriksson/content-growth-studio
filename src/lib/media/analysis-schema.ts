@@ -14,3 +14,17 @@ export const mediaAnalysisResponseSchema = mediaAnalysisSchema.extend({
   audioTruncated: z.boolean(),
   audioError: z.string().nullable(),
 });
+
+export const mediaAnalysisStatusSchema = z.object({
+  status: z.enum(["pending", "processing", "completed", "failed"]),
+  displayName: z.string().optional(),
+  kind: mediaAnalysisSchema.shape.kind.optional(),
+  topic: z.string().optional(),
+  opinion: z.string().optional(),
+  summary: z.string().optional(),
+  audioError: z.string().nullable().optional(),
+  workerError: z.string().nullable().optional(),
+  workerQueued: z.boolean().optional(),
+  thumbnailPath: z.string().nullable().optional(),
+  browserProxyPath: z.string().nullable().optional(),
+});

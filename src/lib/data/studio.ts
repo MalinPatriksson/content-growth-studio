@@ -54,7 +54,7 @@ export async function getProjects(workspaceId: string): Promise<VideoProject[]> 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("video_projects")
-    .select("id, title, concept, hook, screen_text, voiceover_script, target_duration_ms, media_direction, caption, hashtags, cover_suggestion, status, updated_at, creator_profiles!video_projects_creator_workspace_fk(name)")
+    .select("id, title, concept, hook, screen_text, voiceover_script, target_duration_ms, media_direction, caption, hashtags, first_comment, cover_suggestion, status, updated_at, creator_profiles!video_projects_creator_workspace_fk(name)")
     .eq("workspace_id", workspaceId)
     .is("archived_at", null)
     .order("updated_at", { ascending: false });
@@ -74,6 +74,7 @@ export async function getProjects(workspaceId: string): Promise<VideoProject[]> 
     mediaDirection: row.media_direction,
     caption: row.caption,
     hashtags: row.hashtags,
+    firstComment: row.first_comment,
     coverSuggestion: row.cover_suggestion,
     status: row.status === "rendering" ? "approved" : row.status === "archived" ? "draft" : row.status,
     creator: creatorName(row.creator_profiles),
@@ -93,12 +94,13 @@ export async function getMediaAssets(workspaceId: string): Promise<MediaAsset[]>
   if (error) throw error;
 
   const { data: derivatives, error: derivativesError } = await supabase.from("media_derivatives")
-    .select("media_asset_id, storage_path")
+    .select("media_asset_id, derivative_type, storage_path")
     .eq("workspace_id", workspaceId)
-    .eq("derivative_type", "thumbnail")
+    .in("derivative_type", ["thumbnail", "browser_proxy"])
     .order("created_at", { ascending: false });
   if (derivativesError) throw derivativesError;
-  const thumbnailByAsset = new Map((derivatives ?? []).map((row) => [row.media_asset_id, row.storage_path]));
+  const thumbnailByAsset = new Map((derivatives ?? []).filter((row) => row.derivative_type === "thumbnail").map((row) => [row.media_asset_id, row.storage_path]));
+  const proxyByAsset = new Map((derivatives ?? []).filter((row) => row.derivative_type === "browser_proxy").map((row) => [row.media_asset_id, row.storage_path]));
 
   return (data ?? []).map((row, index) => {
     const analysis = row.analysis && typeof row.analysis === "object" && !Array.isArray(row.analysis)
@@ -106,6 +108,8 @@ export async function getMediaAssets(workspaceId: string): Promise<MediaAsset[]>
       : {};
     const text = (value: unknown) => typeof value === "string" ? value : undefined;
     const analysisNote = text(analysis.audio_error)
+      ?? text(analysis.worker_error)
+      ?? (analysis.worker_queue === true ? "Väntar på videoworkern på Macen." : undefined)
       ?? (analysis.audio_truncated === true ? "Tal analyserades från videons första två minuter." : undefined)
       ?? (analysis.audio_analyzed === false ? "Ingen tydlig taltranskribering hittades." : undefined);
     return {
@@ -113,6 +117,7 @@ export async function getMediaAssets(workspaceId: string): Promise<MediaAsset[]>
       name: row.display_name,
       path: row.storage_path,
       thumbnailPath: thumbnailByAsset.get(row.id),
+      browserProxyPath: proxyByAsset.get(row.id),
       mimeType: row.mime_type,
       analysisStatus: row.analysis_status,
       topic: text(analysis.topic),

@@ -11,6 +11,7 @@ export type VideoProject = {
   mediaDirection: string;
   caption: string;
   hashtags: string[];
+  firstComment: string;
   coverSuggestion: string;
   status: ProjectStatus;
   creator: string;
@@ -21,6 +22,7 @@ export type VideoProject = {
 export type MediaAsset = {
   path?: string;
   thumbnailPath?: string;
+  browserProxyPath?: string;
   mimeType?: string;
   analysisStatus?: "pending" | "processing" | "completed" | "failed" | "skipped";
   topic?: string;

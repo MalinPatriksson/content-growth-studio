@@ -20,6 +20,7 @@ export const projectsFixture: VideoProject[] = [
     caption:
       "Småköpen får alltid skulden. Men när kollade du dina fasta vanor senast?",
     hashtags: ["privatekonomi", "pengar", "spendly"],
+    firstComment: "",
     coverSuggestion: "När kaffet får skulden",
     status: "review",
     creator: "Malin",
@@ -38,6 +39,7 @@ export const projectsFixture: VideoProject[] = [
     mediaDirection: "Vardagsklipp från köksbordet, två koppar i bild.",
     caption: "Hur delar ni hemma – lika i kronor eller lika i känsla?",
     hashtags: ["relationer", "ekonomi", "samboekonomi"],
+    firstComment: "",
     coverSuggestion: "Är 50/50 rättvist?",
     status: "draft",
     creator: "Robert",
@@ -56,6 +58,7 @@ export const projectsFixture: VideoProject[] = [
     mediaDirection: "Skärminspelning av budgetöversikten med långsam scroll.",
     caption: "Någon mer vars lön bara mellanlandar?",
     hashtags: ["lön", "vardagsekonomi", "budget"],
+    firstComment: "",
     coverSuggestion: "Lönen mellanlandade",
     status: "approved",
     creator: "Malin",

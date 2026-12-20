@@ -78,15 +78,15 @@ export async function DELETE(_request: Request, { params }: Route) {
 
   const { data: derivatives, error: derivativesError } = await admin.from("media_derivatives")
     .select("storage_path")
-    .match({ workspace_id: workspaceId, media_asset_id: id, derivative_type: "thumbnail" });
+    .match({ workspace_id: workspaceId, media_asset_id: id });
   if (derivativesError) {
     const restored = await restoreVisibility();
     return fail(restored ? "Videons förhandsbild kunde inte läsas." : "Förhandsbilden kunde inte läsas eller videon återställas i biblioteket.", 500);
   }
 
   const derivativePaths = (derivatives ?? []).map((derivative) => derivative.storage_path);
-  const safePrefix = `${workspaceId}/thumbnails/`;
-  if (derivativePaths.some((path) => !path.startsWith(safePrefix))) {
+  const safePrefixes = [`${workspaceId}/thumbnails/`, `${workspaceId}/browser-proxies/`];
+  if (derivativePaths.some((path) => !safePrefixes.some((prefix) => path.startsWith(prefix)))) {
     const restored = await restoreVisibility();
     return fail(restored ? "Förhandsbildens sökväg är ogiltig." : "Förhandsbildens sökväg är ogiltig och videon kunde inte återställas.", 500);
   }

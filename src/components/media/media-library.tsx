@@ -7,7 +7,7 @@ import { Film, ImageIcon, Mic2, Play, RefreshCw, Search, Trash2, Upload, X } fro
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/utils";
 import type { MediaAsset } from "@/lib/types";
-import { mediaAnalysisResponseSchema } from "@/lib/media/analysis-schema";
+import { mediaAnalysisResponseSchema, mediaAnalysisStatusSchema } from "@/lib/media/analysis-schema";
 import { captureVideoPreview, captureVideoThumbnail } from "@/lib/media/video-preview";
 import { createClient } from "@/lib/supabase/client";
 
@@ -39,7 +39,7 @@ function assetStatusLabel(asset: LibraryAsset) {
   if (asset.uploadState === "uploading") return "Laddar upp…";
   if (asset.uploadState === "failed") return "Uppladdningen misslyckades";
   if (asset.mimeType?.startsWith("video/")) {
-    if (asset.analysisStatus === "pending") return "Väntar på analys";
+    if (asset.analysisStatus === "pending") return asset.analysisNote?.startsWith("Väntar på videoworkern") ? "Väntar på videoworker" : "Väntar på analys";
     if (asset.analysisStatus === "processing") return "Analyseras";
     if (asset.analysisStatus === "failed") return "Analysen misslyckades";
     if (asset.analysisStatus !== "completed") return "Kategori ej verifierad";
@@ -122,6 +122,54 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       && [asset.name, asset.topic, asset.opinion, asset.summary].some((value) => value?.toLowerCase().includes(query.toLowerCase()))),
     [assetsState, filter, query],
   );
+  const pendingAnalysisIds = useMemo(
+    () => assetsState.filter((asset) => !asset.uploadState
+      && asset.mimeType?.startsWith("video/")
+      && ["pending", "processing"].includes(asset.analysisStatus ?? ""))
+      .map((asset) => asset.id).join(","),
+    [assetsState],
+  );
+
+  useEffect(() => {
+    if (!pendingAnalysisIds) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const ids = pendingAnalysisIds.split(",");
+    async function poll() {
+      await Promise.all(ids.map(async (id) => {
+        try {
+          const response = await fetch(`/api/media/${id}/analyze`);
+          const payload = mediaAnalysisStatusSchema.safeParse(await response.json());
+          if (!response.ok) throw new Error("Statusen kunde inte hämtas.");
+          if (!payload.success) throw new Error("Statusen hade ett ogiltigt format.");
+          if (!active) return;
+          const result = payload.data;
+          setAssetsState((current) => current.map((asset) => asset.id === id ? {
+            ...asset,
+            name: result.displayName ?? asset.name,
+            kind: result.kind ?? asset.kind,
+            label: result.kind ? assetLabel(result.kind) : asset.label,
+            analysisStatus: result.status,
+            topic: result.topic ?? asset.topic,
+            opinion: result.opinion ?? asset.opinion,
+            summary: result.summary ?? asset.summary,
+            analysisNote: result.workerError ?? result.audioError
+              ?? (result.workerQueued ? "Väntar på videoworkern på Macen." : undefined),
+            thumbnailPath: result.thumbnailPath ?? asset.thumbnailPath,
+            browserProxyPath: result.browserProxyPath ?? asset.browserProxyPath,
+          } : asset));
+        } catch {
+          if (active) setUploadError("Analysstatusen kunde inte hämtas. Ladda om sidan för att kontrollera videon.");
+        }
+      }));
+      if (active) timer = setTimeout(poll, 5000);
+    }
+    void poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [pendingAnalysisIds]);
 
   async function saveThumbnail(supabase: Awaited<ReturnType<typeof createClient>>, assetId: string, thumbnail: Blob) {
     if (!context) throw new Error("Arbetsytan saknas.");
@@ -159,6 +207,29 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
     return { ...parsed.data, audioError: preview.audioError ?? parsed.data.audioError };
   }
 
+  async function queueWorkerAnalysis(assetId: string) {
+    const response = await fetch(`/api/media/${assetId}/analyze`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ fallback: "ffmpeg" }),
+    });
+    const payload: unknown = await response.json();
+    if (!response.ok) {
+      const message = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+        ? payload.error
+        : "Videon kunde inte skickas till reservanalysen.";
+      throw new Error(message);
+    }
+  }
+
+  function needsWorkerFallback(error: unknown) {
+    return error instanceof Error && (
+      error.message === "Videon kunde inte läsas i webbläsaren."
+      || error.message === "Videon saknar en läsbar bildruta."
+      || error.message === "Videon tog för lång tid att läsa."
+    );
+  }
+
   function applyAnalysis(assetId: string, result: AnalysisResult) {
     setAssetsState((current) => current.map((asset) => asset.id === assetId ? {
       ...asset,
@@ -184,6 +255,12 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       ? { ...asset, analysisStatus: "processing" }
       : asset));
     try {
+      const { error: claimError } = await supabase.from("media_assets").update({
+        analysis_status: "processing",
+        analysis_claimed_by: "browser",
+        analysis_claimed_at: new Date().toISOString(),
+      }).match({ id: assetId, workspace_id: workspaceId });
+      if (claimError) throw new Error("Analysen kunde inte startas.");
       const preview = await captureVideoPreview(file);
       const thumbnailPath = await saveThumbnail(supabase, assetId, preview.thumbnail);
       setAssetsState((current) => current.map((asset) => asset.id === assetId ? { ...asset, thumbnailPath } : asset));
@@ -192,7 +269,22 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       if (result.audioError) setUploadError(`${result.displayName} sparades. ${result.audioError}`);
     } catch (error) {
       let message = error instanceof Error ? error.message : "Analysen misslyckades.";
-      const { error: statusError } = await supabase.from("media_assets").update({ analysis_status: "failed" })
+      if (needsWorkerFallback(error)) {
+        try {
+          await queueWorkerAnalysis(assetId);
+          setAssetsState((current) => current.map((asset) => asset.id === assetId
+            ? { ...asset, analysisStatus: "pending", analysisNote: "Väntar på videoworkern på Macen." }
+            : asset));
+          return;
+        } catch (queueError) {
+          message = queueError instanceof Error ? queueError.message : message;
+        }
+      }
+      const { error: statusError } = await supabase.from("media_assets").update({
+        analysis_status: "failed",
+        analysis_claimed_by: null,
+        analysis_claimed_at: null,
+      })
         .match({ id: assetId, workspace_id: workspaceId });
       if (statusError) message = `${message} Analysstatusen kunde inte sparas: ${statusError.message}`;
       setAssetsState((current) => current.map((asset) => asset.id === assetId
@@ -233,7 +325,11 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       display_name: displayName,
       mime_type: mime,
       bytes: file.size,
-      analysis_status: isVideo ? "pending" : "skipped",
+      analysis_status: isVideo ? "processing" : "skipped",
+      ...(isVideo ? {
+        analysis_claimed_by: "browser",
+        analysis_claimed_at: new Date().toISOString(),
+      } : {}),
     });
     if (inserted.error) throw new Error(`Filen laddades upp men kunde inte registreras: ${inserted.error.message}`);
 
@@ -246,7 +342,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       color: "#e8e9e2",
       label: assetLabel(kind),
       mimeType: mime,
-      analysisStatus: isVideo ? "pending" : "skipped",
+      analysisStatus: isVideo ? "processing" : "skipped",
     };
     setAssetsState((current) => current.map((item) => item.id === assetId ? asset : item));
     if (isVideo) void processVideo(assetId, file, context.workspaceId, supabase);
@@ -310,6 +406,12 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       : item));
     try {
       const supabase = createClient();
+      const { error: claimError } = await supabase.from("media_assets").update({
+        analysis_status: "processing",
+        analysis_claimed_by: "browser",
+        analysis_claimed_at: new Date().toISOString(),
+      }).match({ id: asset.id, workspace_id: context.workspaceId });
+      if (claimError) throw new Error("Analysen kunde inte startas.");
       const original = await supabase.storage.from("media-originals").createSignedUrl(asset.path, 300);
       if (original.error || !original.data) throw new Error("Originalvideon kunde inte hämtas.");
       const preview = await captureVideoPreview(original.data.signedUrl);
@@ -322,7 +424,24 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
       applyAnalysis(asset.id, result);
       if (result.audioError) setUploadError(`${result.displayName} analyserades utifrån bilden. ${result.audioError}`);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Analysen misslyckades.";
+      let message = error instanceof Error ? error.message : "Analysen misslyckades.";
+      if (needsWorkerFallback(error)) {
+        try {
+          await queueWorkerAnalysis(asset.id);
+          setAssetsState((current) => current.map((item) => item.id === asset.id
+            ? { ...item, analysisStatus: "pending", analysisNote: "Väntar på videoworkern på Macen." }
+            : item));
+          return;
+        } catch (queueError) {
+          message = queueError instanceof Error ? queueError.message : message;
+        }
+      }
+      const { error: statusError } = await createClient().from("media_assets").update({
+        analysis_status: "failed",
+        analysis_claimed_by: null,
+        analysis_claimed_at: null,
+      }).match({ id: asset.id, workspace_id: context.workspaceId });
+      if (statusError) message = `${message} Analysstatusen kunde inte sparas: ${statusError.message}`;
       setUploadError(message);
       setAssetsState((current) => current.map((item) => item.id === asset.id
         ? { ...item, analysisStatus: "failed", analysisNote: message }
@@ -334,7 +453,9 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
 
   async function openAsset(asset: MediaAsset) {
     if (!asset.path) return;
-    const { data, error } = await createClient().storage.from("media-originals").createSignedUrl(asset.path, 300);
+    const bucket = asset.browserProxyPath ? "media-derivatives" : "media-originals";
+    const path = asset.browserProxyPath ?? asset.path;
+    const { data, error } = await createClient().storage.from(bucket).createSignedUrl(path, 300);
     if (error || !data) {
       setUploadError("Kunde inte öppna originalfilen.");
       return;
@@ -416,7 +537,7 @@ export function MediaLibrary({ initialAssets, context, fixtureMode }: MediaLibra
               {asset.mimeType?.startsWith("video/") && !asset.uploadState ? (
                 <div className="mt-3 flex items-center justify-between gap-2">
                   {asset.analysisStatus !== "completed" || asset.analysisNote ? (
-                    <button className="flex items-center gap-1.5 text-[10px] font-semibold text-[#505748] disabled:opacity-50" disabled={analyzingIds.includes(asset.id) || deletingId !== null} onClick={() => void retryAnalysis(asset)}>
+                    <button className="flex items-center gap-1.5 text-[10px] font-semibold text-[#505748] disabled:opacity-50" disabled={analyzingIds.includes(asset.id) || asset.analysisStatus === "processing" || deletingId !== null} onClick={() => void retryAnalysis(asset)}>
                       <RefreshCw size={12} className={analyzingIds.includes(asset.id) ? "animate-spin" : ""} />
                       {analyzingIds.includes(asset.id) ? "Analyserar bild och tal…" : "Analysera igen"}
                     </button>

@@ -10,6 +10,7 @@ Last updated 2026-12-20
 - The generator saves Swedish concepts with OpenAI storage disabled. Original media stays in private Storage. The editor saves project fields and versioned compositions, selects uploaded human audio, original audio or silence, and queues MP4 exports. Repeated exports of the same version reuse the job. Download links expire after five minutes.
 - Content ideation prioritizes discussion-worthy topics with relatable friction and a defensible counter-angle where relevant. It uses the brief, brand facts and general model knowledge only; it does not research or claim live trends.
 - The local FFmpeg worker restricts sources to the claimed workspace, pads short clips and voice tracks, cleans temporary files and can recover an uploaded output on retry. It must run separately for queued exports.
+- The same worker now provides a browser-compatible H.264 proxy, thumbnail and optional speech transcription for mobile videos the browser cannot decode. Such videos wait in the worker queue; the original upload remains unchanged.
 
 ## Verification
 
@@ -38,10 +39,26 @@ Last updated 2026-12-20
 - Idea generation can recommend a relevant uploaded original video using its analysis metadata. The editor preselects the recommendation with original audio off; voiceover remains human-recorded or uploaded.
 - Unused video originals can be permanently deleted from Storage and the media library. Deletion is blocked while a project version, voiceover or recording task references the video.
 - The media library accepts multi-file selection. Selected files appear immediately with queued/uploading states; videos show analysis progress and an unverified category until analysis completes. Originals upload sequentially while thumbnailing and analysis run in the background. Deletion hides a video immediately and restores it if removal fails.
+- When a mobile recording cannot be decoded by the browser, analysis and a browser-compatible playback copy are delegated to the local FFmpeg worker. The original remains private and immutable.
 - Applied `20261219232548_grant_service_role_read_media_derivatives.sql` in production to let the deletion API read thumbnail metadata securely.
 - Unpublished, unrendered projects can be deleted with an optional reason. Published or rendered projects and exports in progress are protected. The deleted concept and optional reason are retained as workspace feedback for future ideas.
 - Applied `20261219225730_media_analysis_and_project_feedback.sql` to production Supabase on 2026-12-19. The TikTok migration remains pending.
 - Local lint, typecheck, all 11 unit tests and the production build passed. After the migration, the live media page loaded with its three existing assets; OpenAI media analysis has not been run against live uploads.
+
+## Mobile video compatibility (migration applied; app deployment pending)
+
+- Browser decoding failures now fall back to the FFmpeg worker, which extracts the thumbnail and up to two minutes of audio, creates an H.264/AAC MP4 proxy, and analyzes the image/transcription without sending the original video to OpenAI.
+- The media library polls analysis state and opens the compatible proxy on desktop while preserving the original media asset.
+- Migration `20261220013812_browser_video_compatibility.sql` adds proxy derivative support and marks pending mobile videos for worker processing. The migration is applied; deploy the app and updated worker, then start `npm run worker` on the Mac before the queued recordings can finish.
+- Four existing `RPReplay_Final…mp4` uploads were found with no thumbnail and pending analysis; none were modified or deleted during this code change.
+
+## Project publishing prep and voiceover (migration applied; app deployment pending)
+
+- Generated project ideas now include a natural economic connection without requiring economics to dominate every concept.
+- The editor exposes editable title, caption, hashtags and a first-comment draft. The comment is stored for manual posting; the app does not publish it.
+- The recording studio records human voiceover in the browser with the selected project's script visible, uploads directly to private Storage and links the take to that project.
+- Migration `20261220013825_project_first_comment.sql` adds the project comment field and is applied in production.
+- Microphone permissions and recording playback still need an interactive browser test. The export worker remains a separate Mac process: run `npm run worker` on the Mac while exports or browser-incompatible media are queued.
 
 ## Legal pages (published)
 
@@ -52,6 +69,6 @@ Last updated 2026-12-20
 ## Remaining work
 
 - Confirm the owner invitation on the Mac. The actual email link and browser password setup have not been tested with the owner account.
-- Exercise browser upload and playback controls interactively. Live tests used authenticated SDK and API calls. In-browser recording, multi-clip editing and teleprompter are pending.
+- Exercise browser upload, playback and microphone permissions interactively. Live tests used authenticated SDK and API calls. Camera recording and multi-clip editing remain pending.
 - Social publishing and automatic ad management remain unavailable. TikTok analytics is implemented locally but not deployed or connected; its production credentials and database migration remain pending.
 - To activate TikTok analytics, approve the TikTok Developer app and scopes, configure the server-only environment variables on the production HTTPS domain, then apply the pending migration and test the owner OAuth flow. Never paste secrets into chat.
