@@ -15,10 +15,10 @@ describe("TikTok performance ranking", () => {
 
   describe("TikTok creative performance summaries", () => {
     it("uses only supplied TikTok metrics to aggregate AI classifications", () => {
-      const summaries = summarizeTikTokCreativePerformance(
+      const { dimensions: summaries } = summarizeTikTokCreativePerformance(
         [
-          { id: "one", views: 1_000, likes: 30, comments: 10, shares: 5 },
-          { id: "two", views: 2_000, likes: 60, comments: 20, shares: 10 },
+          { id: "one", views: 1_000, likes: 30, comments: 10, shares: 5, hashtags: ["ekonomi"] },
+          { id: "two", views: 2_000, likes: 60, comments: 20, shares: 10, hashtags: ["ekonomi"] },
         ],
         [
           { videoId: "one", hookPattern: "fråga", topic: "vardag", format: "skärminspelning" },
@@ -34,15 +34,20 @@ describe("TikTok performance ranking", () => {
         shares: 15,
         discussionRatePerThousandViews: 15,
       });
+      expect(summaries.find((dimension) => dimension.dimension === "hashtags")?.groups[0]).toMatchObject({
+        label: "ekonomi",
+        videoCount: 2,
+        views: 3_000,
+      });
     });
 
     it("does not fabricate a performance rate when there are no views", () => {
-      const [hooks] = summarizeTikTokCreativePerformance(
+      const { dimensions: summaries } = summarizeTikTokCreativePerformance(
         [{ id: "zero", views: 0, likes: 5, comments: 1, shares: 1 }],
         [{ videoId: "zero", hookPattern: "fråga", topic: "vardag", format: "talking head" }],
       );
 
-      expect(hooks.groups[0].discussionRatePerThousandViews).toBe(0);
+      expect(summaries[0].groups[0].discussionRatePerThousandViews).toBe(0);
     });
   });
 

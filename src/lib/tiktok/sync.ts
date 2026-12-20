@@ -30,15 +30,17 @@ export async function syncTikTokWorkspace(
 
   const byExternalId = new Map<string, Awaited<ReturnType<typeof listTikTokVideos>>["videos"][number]>();
   const seenCursors = new Set<number>();
-  let cursor: number | undefined;
+  let cursor = connection.video_sync_cursor ?? undefined;
   let hasMore = false;
+  let pagesFetched = 0;
 
   for (let pageNumber = 0; pageNumber < maxPagesPerSync; pageNumber += 1) {
     const page = await withValidToken((token) => listTikTokVideos(token, cursor));
+    pagesFetched += 1;
     for (const video of page.videos) byExternalId.set(video.id, video);
     hasMore = page.has_more;
     if (!page.has_more) break;
-    if (seenCursors.has(page.cursor)) {
+    if (page.cursor === cursor || seenCursors.has(page.cursor)) {
       throw new TikTokApiError("TikTok återgav en upprepad sidmarkör. Försök synka igen.", 502, "repeated_cursor");
     }
     seenCursors.add(page.cursor);
@@ -149,15 +151,19 @@ export async function syncTikTokWorkspace(
 
   const { error: connectionError } = await db
     .from("tiktok_connections")
-    .update({ last_synced_at: syncedAt })
+    .update({
+      last_synced_at: syncedAt,
+      video_sync_cursor: hasMore ? cursor ?? null : null,
+    })
     .eq("id", connection.id)
     .eq("workspace_id", workspaceId);
-  if (connectionError) throw new Error("TikTok synkades men synktiden kunde inte sparas.");
+  if (connectionError) throw new Error("TikTok synkades men synktiden och importförloppet kunde inte sparas.");
 
   return {
     syncedVideos: rows.length,
     linkedVideos: linkedCount,
     truncated: hasMore,
+    pagesFetched,
     followerCount: profile.follower_count,
     retentionAvailable: false,
   };

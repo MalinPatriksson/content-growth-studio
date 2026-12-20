@@ -5,6 +5,8 @@ import { TikTokApiError } from "@/lib/tiktok/api";
 import { getTikTokConnection, isWorkspaceAdmin } from "@/lib/tiktok/server";
 import { syncTikTokWorkspace } from "@/lib/tiktok/sync";
 
+export const maxDuration = 300;
+
 function fail(error: string, status = 400, code?: string, logId?: string) {
   return Response.json({ error, code, logId }, { status });
 }

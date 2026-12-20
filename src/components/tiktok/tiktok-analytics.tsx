@@ -17,12 +17,18 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { rankTikTokVideos } from "@/lib/tiktok/performance";
-import type { TikTokConnectionSummary, TikTokDashboardVideo, TikTokProjectOption } from "@/lib/data/tiktok";
+import type {
+  TikTokConnectionSummary,
+  TikTokDashboardVideo,
+  TikTokOriginalMediaOption,
+  TikTokProjectOption,
+} from "@/lib/data/tiktok";
 
 type Props = {
   connection: TikTokConnectionSummary | null;
   videos: TikTokDashboardVideo[];
   projects: TikTokProjectOption[];
+  mediaOptions: TikTokOriginalMediaOption[];
   storageReady: boolean;
   canManage: boolean;
 };
@@ -30,18 +36,7 @@ type Props = {
 type InsightResult = {
   analyzedVideoCount: number;
   syncedAt: string;
-  performance: Array<{
-    dimension: string;
-    groups: Array<{
-      label: string;
-      videoCount: number;
-      views: number;
-      likes: number;
-      comments: number;
-      shares: number;
-      discussionRatePerThousandViews: number;
-    }>;
-  }>;
+  performance: ReturnType<typeof import("@/lib/tiktok/insights").summarizeTikTokCreativePerformance>;
   testHypotheses: Array<{
     hypothesis: string;
     rationale: string;
@@ -69,12 +64,14 @@ async function postJson(url: string, body?: object) {
   return result;
 }
 
-export function TikTokAnalytics({ connection, videos, projects, storageReady, canManage }: Props) {
+export function TikTokAnalytics({ connection, videos, projects, mediaOptions, storageReady, canManage }: Props) {
   const router = useRouter();
   const [selectedProjects, setSelectedProjects] = useState<Record<string, string>>({});
+  const [selectedMedia, setSelectedMedia] = useState<Record<string, string>>({});
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [insights, setInsights] = useState<InsightResult | null>(null);
+  const [visibleVideoCount, setVisibleVideoCount] = useState(30);
 
   const ranked = rankTikTokVideos(videos.map((video) => ({
     ...video,
@@ -89,15 +86,33 @@ export function TikTokAnalytics({ connection, videos, projects, storageReady, ca
   async function sync() {
     setBusyAction("sync");
     setMessage(null);
+    let syncedVideos = 0;
+    let linkedVideos = 0;
+    let batch = 0;
     try {
-      const result = await postJson("/api/tiktok/sync");
+      let result: { syncedVideos: number; linkedVideos: number; truncated: boolean };
+      do {
+        result = await postJson("/api/tiktok/sync");
+        syncedVideos += result.syncedVideos;
+        linkedVideos += result.linkedVideos;
+        batch += 1;
+        if (result.truncated) {
+          setMessage({
+            text: `Importerade ${numberFormat.format(syncedVideos)} videor hittills. Hämtar nästa del av arkivet…`,
+            error: false,
+          });
+        }
+      } while (result.truncated);
       setMessage({
-        text: `Synkade ${numberFormat.format(result.syncedVideos)} videor och uppdaterade ${numberFormat.format(result.linkedVideos)} länkade mätvärden.${result.truncated ? " Visar de 200 senaste; synken nådde sidgränsen." : ""}`,
+        text: `Synken är klar: ${numberFormat.format(syncedVideos)} videor i ${numberFormat.format(batch)} omgångar och ${numberFormat.format(linkedVideos)} länkade mätvärden.`,
         error: false,
       });
       router.refresh();
     } catch (error) {
-      setMessage({ text: error instanceof Error ? error.message : "TikTok kunde inte synkas.", error: true });
+      setMessage({
+        text: `${error instanceof Error ? error.message : "TikTok kunde inte synkas."} ${syncedVideos > 0 ? `Hittills har ${numberFormat.format(syncedVideos)} videor synkats. Klicka igen för att fortsätta där importen pausade.` : ""}`,
+        error: true,
+      });
     } finally {
       setBusyAction(null);
     }
@@ -111,6 +126,21 @@ export function TikTokAnalytics({ connection, videos, projects, storageReady, ca
       setInsights(result);
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : "AI-analysen kunde inte genomföras.", error: true });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function saveOriginal(videoId: string) {
+    setBusyAction("media-" + videoId);
+    setMessage(null);
+    try {
+      const mediaAssetId = selectedMedia[videoId] || null;
+      await postJson("/api/tiktok/media-link", { tiktokVideoId: videoId, mediaAssetId });
+      setMessage({ text: mediaAssetId ? "Originalklippet har kopplats." : "Kopplingen har tagits bort.", error: false });
+      router.refresh();
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : "Kopplingen kunde inte sparas.", error: true });
     } finally {
       setBusyAction(null);
     }
@@ -169,7 +199,7 @@ export function TikTokAnalytics({ connection, videos, projects, storageReady, ca
               </Button>
               <Button onClick={analyze} disabled={!connection || busyAction !== null} variant="secondary" className="shrink-0">
                 {busyAction === "insights" ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />}
-                AI-analysera mönster
+                AI-analysera mönster{videos.length > 200 ? " (200 senaste)" : ""}
               </Button>
             </div>
           ) : null}
@@ -269,7 +299,7 @@ export function TikTokAnalytics({ connection, videos, projects, storageReady, ca
           </div>
         ) : (
           <div className="space-y-3">
-            {ranked.map((video) => (
+            {ranked.slice(0, visibleVideoCount).map((video) => (
               <article key={video.id} className="surface rounded-[20px] p-5 md:p-6">
                 <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 flex-1">
@@ -369,10 +399,36 @@ export function TikTokAnalytics({ connection, videos, projects, storageReady, ca
                     {video.linkedProject && canManage ? (
                       <p className="text-center text-[10px] leading-4 text-[#777b73]">Skapar opublicerade utkast. Du granskar och godkänner dem i projektlistan.</p>
                     ) : null}
+                    <div className="grid gap-2 border-t border-[#d6d8d0] pt-3 text-xs">
+                      <p className="font-semibold">Originalklipp · {video.originalMedia?.name ?? "Ej kopplat"}</p>
+                      {video.originalMedia?.summary && <p>AI-sammanfattning av originalet · {video.originalMedia.summary}</p>}
+                      {canManage && (mediaOptions.length ? <>
+                        <select
+                          className="w-full rounded-xl border border-[#d6d8d0] p-2"
+                          aria-label={`Originalklipp för ${video.title || video.externalId}`}
+                          value={selectedMedia[video.id] ?? video.originalMedia?.id ?? ""}
+                          disabled={busyAction !== null}
+                          onChange={(event) => setSelectedMedia({ ...selectedMedia, [video.id]: event.target.value })}
+                        >
+                          <option value="">Inget originalklipp</option>
+                          {mediaOptions.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                        </select>
+                        <Button size="sm" variant="secondary"
+                          disabled={busyAction !== null || selectedMedia[video.id] === undefined || selectedMedia[video.id] === (video.originalMedia?.id ?? "")}
+                          onClick={() => saveOriginal(video.id)}>
+                          {selectedMedia[video.id] === "" ? "Ta bort koppling" : "Koppla originalklipp"}
+                        </Button>
+                      </> : <p>Ladda upp ett videoklipp i mediebiblioteket för att koppla det här.</p>)}
+                    </div>
                   </div>
                 </div>
               </article>
             ))}
+            {visibleVideoCount < ranked.length && (
+              <Button variant="secondary" onClick={() => setVisibleVideoCount((count) => count + 30)}>
+                Visa fler videor ({visibleVideoCount} av {ranked.length})
+              </Button>
+            )}
           </div>
         )}
       </section>
@@ -431,6 +487,8 @@ function InsightReport({ insights }: { insights: InsightResult }) {
     hooks: "Hookmönster",
     ämnen: "Ämnen",
     format: "Videoformat",
+    hashtags: "Hashtaggar",
+    publiceringstid: "Publiceringstid i Sverige",
   };
 
   return (
@@ -447,7 +505,7 @@ function InsightReport({ insights }: { insights: InsightResult }) {
         </span>
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
-        {insights.performance.map((dimension) => (
+        {insights.performance.dimensions.map((dimension) => (
           <div key={dimension.dimension}>
             <h3 className="text-xs font-bold">{dimensionNames[dimension.dimension] ?? dimension.dimension}</h3>
             {dimension.groups.length === 0 ? (
@@ -476,6 +534,22 @@ function InsightReport({ insights }: { insights: InsightResult }) {
       <p className="mt-3 text-[10px] leading-4 text-[#777b73]">
         Mätvärdena ovan är faktiska TikTok-värden. Hook-, ämnes- och formatgrupper är AI-uppskattningar från TikTok-text, videolängd och eventuella länkade projektanteckningar; videobilder analyseras inte. Små urval ger osäkra jämförelser; samband bevisar inte orsak, retention eller affärsresultat.
       </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {(["bestVideos", "weakestVideos"] as const).map((key) => (
+          <div key={key}>
+            <h3 className="text-xs font-bold">{key === "bestVideos" ? "Högst" : "Lägst"} engagemang per 1 000 visningar</h3>
+            <ol className="mt-2 space-y-2 text-xs">
+              {insights.performance[key].map((video) => (
+                <li key={video.id} className="flex justify-between gap-3">
+                  <span className="truncate">{video.title || "Video utan titel"}</span>
+                  <strong>{numberFormat.format(video.engagementRatePerThousandViews)}</strong>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs">Engagemang räknas som gilla-markeringar, kommentarer och delningar. Samma video kan förekomma i båda listorna vid små urval.</p>
       {insights.testHypotheses.length > 0 ? (
         <div className="mt-4 rounded-xl bg-[#fff9eb] p-3">
           <p className="text-[10px] font-bold text-[#6f5b32]">Testhypoteser · uppskattningar, inte statistik</p>

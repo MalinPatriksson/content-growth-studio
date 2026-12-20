@@ -29,6 +29,7 @@ export type TikTokDashboardVideo = {
     comments: number;
     shares: number;
   } | null;
+  originalMedia: TikTokOriginalMediaOption | null;
   linkedProject: { id: string; title: string } | null;
 };
 
@@ -37,8 +38,19 @@ export type TikTokProjectOption = {
   title: string;
 };
 
+export type TikTokOriginalMediaOption = {
+  id: string;
+  name: string;
+  analysisStatus: string;
+  topic: string | null;
+  summary: string | null;
+  opinion: string | null;
+  tags: string[];
+  audioAnalyzed: boolean;
+};
+
 function isTikTokStorageMissing(error: { code?: string } | null) {
-  return error?.code === "42P01" || error?.code === "PGRST205";
+  return error?.code === "42703" || error?.code === "42P01" || error?.code === "PGRST205";
 }
 
 function makeConnectionSummary(
@@ -92,16 +104,11 @@ export async function getTikTokConnectionSummary(workspaceId: string) {
 
 export async function getTikTokDashboard(workspaceId: string) {
   const db = await createClient();
-  const [connectionResult, videosResult, publicationsResult, projectsResult, accountSnapshotsResult] = await Promise.all([
+  const [connectionResult, publicationsResult, projectsResult, accountSnapshotsResult, mediaResult] = await Promise.all([
     db.from("tiktok_connections")
       .select("display_name,last_synced_at,scopes")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
-    db.from("tiktok_videos")
-      .select("id,external_id,title,description,share_url,published_at,view_count,like_count,comment_count,share_count,metrics_synced_at")
-      .eq("workspace_id", workspaceId)
-      .order("published_at", { ascending: false })
-      .limit(200),
     db.from("publications")
       .select("tiktok_video_id,project_id")
       .eq("workspace_id", workspaceId)
@@ -117,34 +124,92 @@ export async function getTikTokDashboard(workspaceId: string) {
       .eq("workspace_id", workspaceId)
       .order("captured_at", { ascending: false })
       .limit(30),
+    db.from("media_assets")
+      .select("id,display_name,analysis_status,analysis")
+      .eq("workspace_id", workspaceId)
+      .eq("storage_bucket", "media-originals")
+      .like("mime_type", "video/%")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1000),
   ]);
-  const queryErrors = [connectionResult.error, videosResult.error, publicationsResult.error, projectsResult.error, accountSnapshotsResult.error];
+  const queryErrors = [connectionResult.error, publicationsResult.error, projectsResult.error, accountSnapshotsResult.error, mediaResult.error];
   if (queryErrors.some(isTikTokStorageMissing)) {
-    return { connection: null, videos: [], projects: [], storageReady: false as const };
+    return { connection: null, videos: [], projects: [], mediaOptions: [], storageReady: false as const };
   }
   if (queryErrors.some(Boolean)) {
     throw new Error("Kunde inte läsa TikTok-analysen.");
   }
 
-  const videoIds = (videosResult.data ?? []).map((video) => video.id);
-  const videoSnapshotsResult = videoIds.length > 0
-    ? await db.from("tiktok_video_metric_snapshots")
-        .select("tiktok_video_id,view_count,like_count,comment_count,share_count,captured_at")
-        .eq("workspace_id", workspaceId)
-        .in("tiktok_video_id", videoIds)
-        .order("captured_at", { ascending: false })
-        .limit(1000)
-    : { data: [], error: null };
-  if (isTikTokStorageMissing(videoSnapshotsResult.error)) {
-    return { connection: null, videos: [], projects: [], storageReady: false as const };
+  const videoRows: Array<{
+    id: string;
+    external_id: string;
+    title: string;
+    description: string;
+    share_url: string;
+    published_at: string;
+    view_count: number;
+    like_count: number;
+    comment_count: number;
+    share_count: number;
+    metrics_synced_at: string;
+    original_media_asset_id: string | null;
+  }> = [];
+  for (let start = 0; ; start += 1000) {
+    const { data, error } = await db.from("tiktok_videos")
+      .select("id,external_id,title,description,share_url,published_at,view_count,like_count,comment_count,share_count,metrics_synced_at,original_media_asset_id")
+      .eq("workspace_id", workspaceId)
+      .order("published_at", { ascending: false })
+      .order("id").range(start, start + 999);
+    if (isTikTokStorageMissing(error)) return { connection: null, videos: [], projects: [], mediaOptions: [], storageReady: false as const };
+    if (error) throw new Error("Kunde inte läsa importerade TikTok-videor.");
+    videoRows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
   }
-  if (videoSnapshotsResult.error) throw new Error("Kunde inte läsa historisk TikTok-videostatistik.");
+
+  const mediaOptions: TikTokOriginalMediaOption[] = (mediaResult.data ?? []).map((asset) => {
+    const analysis = asset.analysis && typeof asset.analysis === "object" && !Array.isArray(asset.analysis)
+      ? asset.analysis as Record<string, unknown>
+      : {};
+    return {
+      id: asset.id,
+      name: asset.display_name,
+      analysisStatus: asset.analysis_status,
+      topic: typeof analysis.topic === "string" ? analysis.topic : null,
+      summary: typeof analysis.summary === "string" ? analysis.summary : null,
+      opinion: typeof analysis.opinion === "string" ? analysis.opinion : null,
+      tags: Array.isArray(analysis.tags) ? analysis.tags.filter((tag): tag is string => typeof tag === "string").slice(0, 12) : [],
+      audioAnalyzed: analysis.audio_analyzed === true,
+    };
+  });
+  const mediaById = new Map(mediaOptions.map((asset) => [asset.id, asset]));
+
+  const videoSnapshots: Array<{
+    tiktok_video_id: string;
+    view_count: number;
+    like_count: number;
+    comment_count: number;
+    share_count: number;
+    captured_at: string;
+  }> = [];
+  const snapshotLimit = Math.max(1000, Math.min(videoRows.length * 2, 5000));
+  for (let start = 0; start < snapshotLimit; start += 1000) {
+    const { data, error } = await db.from("tiktok_video_metric_snapshots")
+      .select("tiktok_video_id,view_count,like_count,comment_count,share_count,captured_at")
+      .eq("workspace_id", workspaceId)
+      .order("captured_at", { ascending: false })
+      .range(start, Math.min(start + 999, snapshotLimit - 1));
+    if (isTikTokStorageMissing(error)) return { connection: null, videos: [], projects: [], mediaOptions: [], storageReady: false as const };
+    if (error) throw new Error("Kunde inte läsa historisk TikTok-videostatistik.");
+    videoSnapshots.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
 
   const recentSnapshots = new Map<string, {
-    latest: (typeof videoSnapshotsResult.data)[number] | null;
-    previous: (typeof videoSnapshotsResult.data)[number] | null;
+    latest: (typeof videoSnapshots)[number] | null;
+    previous: (typeof videoSnapshots)[number] | null;
   }>();
-  for (const snapshot of videoSnapshotsResult.data ?? []) {
+  for (const snapshot of videoSnapshots) {
     const recent = recentSnapshots.get(snapshot.tiktok_video_id);
     if (!recent) recentSnapshots.set(snapshot.tiktok_video_id, { latest: snapshot, previous: null });
     else if (!recent.previous) recent.previous = snapshot;
@@ -173,7 +238,7 @@ export async function getTikTokDashboard(workspaceId: string) {
       projectById.get(publication.project_id) ?? null,
     ]),
   );
-  const videos: TikTokDashboardVideo[] = (videosResult.data ?? []).map((video) => {
+  const videos: TikTokDashboardVideo[] = videoRows.map((video) => {
     const project = projectByVideoId.get(video.id);
     return {
       id: video.id,
@@ -188,6 +253,7 @@ export async function getTikTokDashboard(workspaceId: string) {
       shareCount: video.share_count,
       metricsSyncedAt: video.metrics_synced_at,
       metricsChange: snapshotChanges.get(video.id) ?? null,
+      originalMedia: video.original_media_asset_id ? mediaById.get(video.original_media_asset_id) ?? null : null,
       linkedProject: project ? { id: project.id, title: project.title } : null,
     };
   });
@@ -197,5 +263,5 @@ export async function getTikTokDashboard(workspaceId: string) {
     title: project.title,
   }));
 
-  return { connection, videos, projects, storageReady: true as const };
+  return { connection, videos, projects, mediaOptions, storageReady: true as const };
 }

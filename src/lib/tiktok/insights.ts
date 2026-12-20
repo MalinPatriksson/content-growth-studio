@@ -1,3 +1,5 @@
+import { getTikTokPublishingWindow } from "@/lib/tiktok/metadata";
+
 export type TikTokCreativeMetrics = {
   views: number;
   likes: number;
@@ -12,54 +14,107 @@ export type TikTokCreativeClassification = {
   format: string;
 };
 
-type PerformanceGroup = {
+export type TikTokInsightVideo = TikTokCreativeMetrics & {
+  id: string;
+  title?: string;
+  description?: string;
+  hashtags?: string[];
+  durationSeconds?: number;
+  publishedAt?: string;
+};
+
+type PerformanceGroup = TikTokCreativeMetrics & {
   label: string;
   videoCount: number;
-  views: number;
-  likes: number;
-  comments: number;
-  shares: number;
+  videoIds: string[];
+  engagementRatePerThousandViews: number;
   discussionRatePerThousandViews: number;
 };
 
+function rates(metrics: TikTokCreativeMetrics) {
+  return {
+    engagementRatePerThousandViews: metrics.views > 0
+      ? ((metrics.likes + metrics.comments + metrics.shares) / metrics.views) * 1000
+      : 0,
+    discussionRatePerThousandViews: metrics.views > 0
+      ? ((metrics.comments + metrics.shares) / metrics.views) * 1000
+      : 0,
+  };
+}
+
 export function summarizeTikTokCreativePerformance(
-  videos: Array<TikTokCreativeMetrics & { id: string }>,
+  videos: TikTokInsightVideo[],
   classifications: TikTokCreativeClassification[],
 ) {
-  const metricsByVideo = new Map(videos.map((video) => [video.id, video]));
-  const dimensions = [
-    ["hookPattern", "hooks"],
-    ["topic", "ämnen"],
-    ["format", "format"],
-  ] as const;
+  const classificationsByVideo = new Map(classifications.map((classification) => [classification.videoId, classification]));
+  const dimensions: Array<{ dimension: string; groups: PerformanceGroup[] }> = [];
+  const groupDimensions: Array<{
+    dimension: string;
+    valueFor: (video: TikTokInsightVideo) => string[];
+  }> = [
+    { dimension: "hooks", valueFor: (video) => [classificationsByVideo.get(video.id)?.hookPattern ?? ""] },
+    { dimension: "ämnen", valueFor: (video) => [classificationsByVideo.get(video.id)?.topic ?? ""] },
+    { dimension: "format", valueFor: (video) => [classificationsByVideo.get(video.id)?.format ?? ""] },
+    { dimension: "hashtags", valueFor: (video) => video.hashtags ?? [] },
+    {
+      dimension: "publiceringstid",
+      valueFor: (video) => video.publishedAt ? [getTikTokPublishingWindow(video.publishedAt).label] : [],
+    },
+  ];
 
-  return dimensions.map(([field, dimension]) => {
-    const groups = new Map<string, TikTokCreativeMetrics & { videoCount: number }>();
-    for (const classification of classifications) {
-      const metrics = metricsByVideo.get(classification.videoId);
-      if (!metrics) continue;
-      const label = classification[field].trim();
-      if (!label) continue;
-      const group = groups.get(label) ?? { videoCount: 0, views: 0, likes: 0, comments: 0, shares: 0 };
-      group.videoCount += 1;
-      group.views += metrics.views;
-      group.likes += metrics.likes;
-      group.comments += metrics.comments;
-      group.shares += metrics.shares;
-      groups.set(label, group);
+  for (const { dimension, valueFor } of groupDimensions) {
+    const groups = new Map<string, TikTokCreativeMetrics & { videoCount: number; videoIds: string[] }>();
+    for (const video of videos) {
+      for (const rawLabel of valueFor(video)) {
+        const label = rawLabel.trim();
+        if (!label) continue;
+        const group = groups.get(label) ?? { videoCount: 0, videoIds: [], views: 0, likes: 0, comments: 0, shares: 0 };
+        group.videoCount += 1;
+        group.views += video.views;
+        group.likes += video.likes;
+        group.comments += video.comments;
+        group.shares += video.shares;
+        if (group.videoIds.length < 20) group.videoIds.push(video.id);
+        groups.set(label, group);
+      }
     }
 
     const results: PerformanceGroup[] = [...groups].map(([label, group]) => ({
       label,
       ...group,
-      discussionRatePerThousandViews: group.views > 0
-        ? ((group.comments + group.shares) / group.views) * 1000
-        : 0,
+      ...rates(group),
     }));
     results.sort((left, right) =>
-      right.discussionRatePerThousandViews - left.discussionRatePerThousandViews ||
+      right.engagementRatePerThousandViews - left.engagementRatePerThousandViews ||
       right.videoCount - left.videoCount,
     );
-    return { dimension, groups: results };
+    dimensions.push({ dimension, groups: results });
+  }
+
+  const rankedVideos = videos.map((video) => {
+    const classification = classificationsByVideo.get(video.id);
+    return {
+      id: video.id,
+      title: video.title ?? "",
+      views: video.views,
+      likes: video.likes,
+      comments: video.comments,
+      shares: video.shares,
+      hashtags: video.hashtags ?? [],
+      publishedAt: video.publishedAt ?? null,
+      hookPattern: classification?.hookPattern ?? null,
+      topic: classification?.topic ?? null,
+      ...rates(video),
+    };
   });
+  const bestVideos = rankedVideos.slice().sort((left, right) =>
+    right.engagementRatePerThousandViews - left.engagementRatePerThousandViews ||
+    right.views - left.views,
+  ).slice(0, 5);
+  const weakestVideos = rankedVideos.slice().sort((left, right) =>
+    left.engagementRatePerThousandViews - right.engagementRatePerThousandViews ||
+    left.views - right.views,
+  ).slice(0, 5);
+
+  return { dimensions, bestVideos, weakestVideos };
 }

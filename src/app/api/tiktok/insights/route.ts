@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getStudioContext } from "@/lib/data/studio";
 import { createClient } from "@/lib/supabase/server";
 import { summarizeTikTokCreativePerformance } from "@/lib/tiktok/insights";
+import { extractTikTokHashtags } from "@/lib/tiktok/metadata";
 
 const analysisSchema = z.object({
   classifications: z.array(z.object({
@@ -75,6 +76,8 @@ export async function POST() {
       title: video.title.slice(0, 200),
       description: video.description.slice(0, 400),
       durationSeconds: video.duration_seconds,
+      publishedAt: video.published_at,
+      hashtags: extractTikTokHashtags(video.description),
       metricsSyncedAt: video.metrics_synced_at,
       metrics: {
         views: video.view_count,
@@ -130,7 +133,7 @@ export async function POST() {
   }
 
   const performance = summarizeTikTokCreativePerformance(
-    accountVideos.map((video) => ({ id: video.id, ...video.metrics })),
+    accountVideos.map((video) => ({ ...video, ...video.metrics })),
     analysis.classifications,
   );
   return NextResponse.json({

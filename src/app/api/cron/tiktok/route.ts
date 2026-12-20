@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   const db = createServiceClient();
   const { data: connections, error } = await db
     .from("tiktok_connections")
-    .select("id,workspace_id,connected_by,open_id,display_name,scopes,encrypted_access_token,encrypted_refresh_token,access_token_expires_at,refresh_token_expires_at,last_synced_at");
+    .select("id,workspace_id,connected_by,open_id,display_name,scopes,encrypted_access_token,encrypted_refresh_token,access_token_expires_at,refresh_token_expires_at,last_synced_at,video_sync_cursor");
   if (error) throw new Error("Kunde inte läsa TikTok-anslutningar för schemalagd synk.");
 
   let syncedWorkspaces = 0;

@@ -15,12 +15,13 @@ export type TikTokConnectionRow = {
   access_token_expires_at: string;
   refresh_token_expires_at: string;
   last_synced_at: string | null;
+  video_sync_cursor: number | null;
 };
 
 export async function getTikTokConnection(db: Awaited<ReturnType<typeof import("@/lib/supabase/server").createClient>>, workspaceId: string) {
   const { data, error } = await db
     .from("tiktok_connections")
-    .select("id,workspace_id,connected_by,open_id,display_name,scopes,encrypted_access_token,encrypted_refresh_token,access_token_expires_at,refresh_token_expires_at,last_synced_at")
+    .select("id,workspace_id,connected_by,open_id,display_name,scopes,encrypted_access_token,encrypted_refresh_token,access_token_expires_at,refresh_token_expires_at,last_synced_at,video_sync_cursor")
     .eq("workspace_id", workspaceId)
     .maybeSingle();
   if (error) throw new Error("Kunde inte läsa TikTok-anslutningen.");
