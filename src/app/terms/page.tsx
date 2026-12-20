@@ -11,7 +11,7 @@ export default function TermsPage() {
     <LegalPage
       title="Användarvillkor"
       intro="Dessa villkor gäller för den inbjudningsbaserade tjänsten Content & Growth Studio. Genom att använda tjänsten godkänner du villkoren."
-      updatedAt="19 december 2026"
+      updatedAt="20 december 2026"
     >
       <section>
         <h2>1. Om tjänsten</h2>
@@ -32,7 +32,7 @@ export default function TermsPage() {
 
       <section>
         <h2>4. AI-funktioner och publicering</h2>
-        <p>När du begär textförslag skickas relevant brief och projektinformation till OpenAI. Vid videoanalys skickas en stillbild och, om ljud kan läsas, ett separat ljudspår på högst två minuter för transkribering. Originalvideon skickas inte och rå transkribering sparas inte. Analysen föreslår namn, ämne, åsikt, kategori och sökord. Text- och bildanalys använder avstängd lagring av Responses API-resultat; leverantören behandlar uppgifterna enligt sina egna villkor och integritetsregler.</p>
+        <p>När du begär textförslag skickas relevant brief och projektinformation till OpenAI. Vid videoanalys skickas en stillbild och, om ljud kan läsas, ett separat ljudspår på högst två minuter för transkribering. Originalvideon skickas inte och rå transkribering sparas inte. Analysen föreslår namn, ämne, åsikt, kategori och sökord. Om du begär kreativ TikTok-analys skickas länkade projekttexter, videobeskrivningar och synkade TikTok-mätvärden för att gruppera hooks, ämnen och format samt formulera uppskattade testhypoteser. De numeriska mätvärdena beräknas från TikToks API-data; AI-grupper och testhypoteser är tolkningar, inte verifierade utfall. Text- och bildanalys använder avstängd lagring av Responses API-resultat; leverantören behandlar uppgifterna enligt sina egna villkor och integritetsregler.</p>
         <p>AI-utkast kan innehålla fel och ska granskas av dig innan användning. Vi lovar inte att innehåll blir viralt, engagerar en viss publik eller ger ett visst affärsresultat. Tjänsten genererar inte AI-röster. Voiceover spelas in eller laddas upp av en människa.</p>
         <p>Tjänsten publicerar inte automatiskt till TikTok och startar eller finansierar inte annonser. TikTok-analysen är endast läsning av de uppgifter som den godkända TikTok-integrationen tillhandahåller. Den visar inte tittartid eller retention.</p>
       </section>

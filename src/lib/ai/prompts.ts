@@ -60,3 +60,51 @@ Tidigare borttagna projekt och feedback: ${JSON.stringify(input.rejectedIdeas ??
 
 Returnera alla efterfrågade fält för varje projekt, inklusive matchedMediaAssetId. Hashtags skrivs utan #.`;
 }
+
+type TikTokVariantInput = {
+  brandName: string;
+  brandFacts: Record<string, unknown>;
+  creatorName?: string;
+  source: {
+    title: string;
+    concept: string;
+    hook: string;
+    screenText: string;
+    voiceoverScript: string;
+    mediaDirection: string;
+    caption: string;
+    hashtags: string[];
+  };
+  metrics: {
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    syncedAt: string;
+  };
+};
+
+export function buildTikTokVariantPrompt(input: TikTokVariantInput) {
+  return `Du är en erfaren svensk content creator. Skapa exakt 3 nya utkast som bygger på ett vinnande Studio-projekt.
+
+Utgå bara från det länkade originalprojektet och de verifierade TikTok-mätvärdena nedan. Mätvärdena visar organisk respons, inte orsakssamband eller annonsresultat. Tittartid och retention finns inte tillgängliga.
+
+Skapa användbara variationer av samma grundidé. Ändra en tydlig kreativ variabel per variant, till exempel hook, vinkel eller berättarstruktur. Behåll sådant som gör originalets idé igenkännbar. Kopiera inte originalet ordagrant och hitta inte på en trend, personlig erfarenhet, produktfunktion, statistik eller resultat.
+
+Permanenta regler:
+- Skriv naturligt svenskt talspråk, konkret och personligt.
+- Behåll diskussionspotentialen och en försvarbar tes; undvik rage bait.
+- Behåll originalprojektets naturliga ekonomiska koppling utan att göra den mer dominerande än i originalet.
+- Använd bara verifierade varumärkesfakta. AI-röst får aldrig föreslås; voiceover spelas in av en människa.
+- Skapa nya utkast i Studio. Ingenting publiceras eller annonseras automatiskt.
+- Hashtags skrivs utan #.
+
+Varumärke: ${input.brandName}
+Verifierade varumärkesfakta: ${JSON.stringify(input.brandFacts)}
+Kreativ profil: ${input.creatorName ?? "Spendlys gemensamma profil"}
+Originalprojekt: ${JSON.stringify(input.source)}
+Verifierade organiska TikTok-mätvärden (hämtade ${input.metrics.syncedAt}):
+${JSON.stringify(input.metrics)}
+
+Returnera alla efterfrågade fält för varje variant.`;
+}

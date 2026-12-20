@@ -1,2 +1,13 @@
-import { FeaturePlaceholder } from "@/components/app/feature-placeholder";
-export default function Page() { return <FeaturePlaceholder eyebrow="Statistik" title="Fakta på ena sidan. Antaganden på den andra." description="Verifierade visningar, likes, kommentarer och tittartid hålls åtskilda från uppskattad attribution, nedladdningar och intäkter." nextStep="Manuell registrering och källmärkning kommer före automatisk API-import." />; }
+import { TikTokAnalytics } from "@/components/tiktok/tiktok-analytics";
+import { getStudioContext } from "@/lib/data/studio";
+import { getTikTokDashboard } from "@/lib/data/tiktok";
+import { isWorkspaceAdmin } from "@/lib/tiktok/server";
+
+export default async function Page() {
+  const context = await getStudioContext();
+  if (!context) {
+    return <p className="surface rounded-2xl p-6 text-sm text-[#6d716a]">Logga in för att läsa TikTok-statistik.</p>;
+  }
+  const data = await getTikTokDashboard(context.workspaceId);
+  return <TikTokAnalytics {...data} canManage={isWorkspaceAdmin(context.role)} />;
+}

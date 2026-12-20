@@ -25,13 +25,16 @@ Last updated 2026-12-20
 - Authenticated uploads, server-rendered pages, duplicate enqueue, render and signed download passed. The 12.67-second clip was padded to 13 seconds. The downloaded H.264/AAC file is in ignored worker/output/brollopsbudget-slutprov.mp4. Source and output audio correlation exceeded 0.999 at the start and end. Remote test objects and account were removed.
 - Reference observations and proposed experiments are in TIKTOK_REFERENCES.md. No changes were made to AI generation rules.
 
-## TikTok analytics (implemented locally, not connected)
+## TikTok analytics (migration applied; production app deployment pending)
 
-- Added server-side TikTok OAuth, encrypted token storage, token refresh/revocation, public video import, and owner/admin access controls. The integration requests only `user.info.basic` and `video.list`.
-- Added manual linking from an imported TikTok post to its original Studio project. Only a linked post can create three unpublished, AI-generated variant drafts; the source project and TikTok metrics are loaded server-side.
-- Analytics rank linked posts by comments + shares per 1,000 views, then total engagement and views. Paid-growth suggestions are advisory only; TikTok Display API retention is unavailable, and the app does not publish or spend ad budget.
-- Added the forward-only migration `20261219063000_tiktok_analytics.sql`, but it has not been applied. TikTok app approval, production HTTPS callback, server credentials, and token encryption key are not configured. No TikTok account is connected and this is not live.
-- `npm run check` passes locally with lint, typecheck, ten unit tests and the production build.
+- Existing OAuth, encrypted token storage, refresh/revocation, public video import and owner/admin checks were extended to request `user.info.basic`, `user.info.stats` and `video.list`. OAuth still requires the exact HTTPS callback in the Developer Portal.
+- Manual sync imports actual TikTok profile counts and public video metrics. It stores a timestamped history row for each video and account snapshot; the dashboard shows follower history and change since the preceding video sync.
+- A daily Vercel Cron route is prepared and protected by `CRON_SECRET`. Manual sync and scheduled sync call the same workspace-scoped import routine. The cron will only run after deployment and Vercel environment configuration.
+- AI analysis categorizes hooks, subjects and formats only for manually linked Studio projects. Performance totals and rates are calculated from stored TikTok API values; AI categories and proposed tests are labeled as interpretations/hypotheses, not verified facts. No publishing or ad spend is automated.
+- The forward-only TikTok migration was applied to production as version `20261220224855`; RLS is enabled and forced on all four TikTok tables, with workspace-scoped read policies and explicit authenticated/service-role grants. The user reports that the TikTok Developer Sandbox and Vercel Production variables are configured. Local TikTok credentials and callback are present; encryption and cron secrets are stored in ignored `.env.local`.
+- The app, updated legal text and Vercel Cron config have not been deployed yet. The local token-encryption key was rotated after its prior value appeared in an IDE selection; update the Vercel Production `TIKTOK_TOKEN_ENCRYPTION_KEY` from `.env.local` before deploying or starting OAuth. No TikTok connection exists yet, so rotation will not invalidate stored tokens.
+- `OPENAI_MEDIA_MODEL` is optional and intentionally blank locally: video-image analysis falls back to `OPENAI_MODEL`.
+- `npm run check` passes locally with lint, typecheck, 17 unit tests and the production build. OAuth against the configured Sandbox account and Vercel Cron have not been exercised.
 
 ## Media analysis and project deletion (deployed; migration applied)
 
@@ -72,5 +75,5 @@ Last updated 2026-12-20
 
 - Confirm the owner invitation on the Mac. The actual email link and browser password setup have not been tested with the owner account.
 - Exercise browser upload, playback and microphone permissions interactively. Live tests used authenticated SDK and API calls. Camera recording and multi-clip editing remain pending.
-- Social publishing and automatic ad management remain unavailable. TikTok analytics is implemented locally but not deployed or connected; its production credentials and database migration remain pending.
-- To activate TikTok analytics, approve the TikTok Developer app and scopes, configure the server-only environment variables on the production HTTPS domain, then apply the pending migration and test the owner OAuth flow. Never paste secrets into chat.
+- Social publishing and automatic ad management remain unavailable. TikTok analytics changes are local and not deployed; applying the migration and configuring Vercel requires approval.
+- Before activation, confirm TikTok has granted all three requested scopes to the target account. If an existing connection lacks `user.info.stats`, disconnect and reconnect to grant it. Configure the server-only TikTok and cron environment variables in Vercel, apply the pending migration, then test OAuth and the scheduled sync. Never paste secrets into chat.
