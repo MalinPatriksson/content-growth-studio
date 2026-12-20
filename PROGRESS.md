@@ -78,5 +78,5 @@ Last updated 2026-12-20
 
 - Confirm the owner invitation on the Mac. The actual email link and browser password setup have not been tested with the owner account.
 - Exercise browser upload, playback and microphone permissions interactively. Live tests used authenticated SDK and API calls. Camera recording and multi-clip editing remain pending.
-- Social publishing and automatic ad management remain unavailable. TikTok analytics changes are local and not deployed; applying the migration and configuring Vercel requires approval.
-- Before activation, confirm TikTok has granted all three requested scopes to the target account. If an existing connection lacks `user.info.stats`, disconnect and reconnect to grant it. Configure the server-only TikTok and cron environment variables in Vercel, apply the pending migration, then test OAuth and the scheduled sync. Never paste secrets into chat.
+- Social publishing and automatic ad management remain unavailable. Account-wide AI analysis for the imported TikTok videos was pushed to `main` as `82eb92f`; verify the Vercel production deployment before relying on it live. TikTok OAuth and manual Sandbox sync have been exercised; the scheduled Cron still needs verification.
+- TikTok currently has read-only scopes. Future direct publishing requires separate TikTok Content Posting API approval and publish scopes; once authorized, published Studio projects should be linked to returned TikTok video IDs so subsequent metric snapshots inform analysis. Never paste secrets into chat.
